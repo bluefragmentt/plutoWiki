@@ -1,0 +1,161 @@
+# PlutoWiki
+
+A lightweight, self-hosted documentation wiki. Every page is a plain Markdown
+file on disk, so your knowledge base is portable by default: back it up with
+`cp -a data`, restore it by copying it back.
+
+![Self-hosted markdown](https://img.shields.io/badge/self--hosted-markdown-4c8dff?style=for-the-badge&logo=markdown)
+
+## Features
+
+- **Flat-file storage** — pages live in `data/pages/` as standard `.md` files
+  with YAML frontmatter (`title`, `pinned`, `tags`, `created`, `updated`).
+  Folders on disk are folders in the sidebar.
+- **WYSIWYG and Markdown editing** — switch between a rich text editor
+  (Tiptap, serialising straight to Markdown) and a Markdown source editor
+  (CodeMirror 6) with one click or `Ctrl/Cmd + E`.
+- **Full Markdown rendering** — GitHub Flavored Markdown, tables, task lists,
+  raw HTML and inline images, so shields.io badges render everywhere.
+- **Persistent file tree sidebar** — search at the top, the pinned home page
+  under it, a collapsible tree with drag and drop, and your five most recently
+  viewed pages at the bottom.
+- **Authentication** — local username/password accounts by default, with an
+  optional generic OIDC provider (Authentik, Keycloak, Authelia…) enabled from
+  Settings.
+- **Private by default** — public access is off on new installs, so every route
+  requires a login. Turn it on in Settings to publish read-only pages.
+- **Deep customisation** — site name, header or logo, favicon, footer, all theme
+  colours, login background and home page are editable from the web interface.
+  Settings open as a full-page control panel with an icon grid, not the wiki
+  sidebar.
+- **No external services** — no database server, no cache, no object storage.
+  One Node process and one `data` directory.
+
+## Quick start with Docker
+
+```bash
+docker compose up -d --build
+```
+
+Then open <http://localhost:3000>. A first-run setup wizard asks for the
+administrator account and your branding, then signs you in.
+
+Everything the wiki owns lives under `./data`:
+
+```
+data/
+├── pages/            # your Markdown pages (nested folders allowed)
+├── uploads/
+│   ├── branding/     # logo, favicon, login background
+│   └── pages/        # images uploaded from the editor
+├── config/
+│   ├── settings.json
+│   └── secret        # generated session secret (unless AUTH_SECRET is set)
+└── users.json
+```
+
+### Running on Proxmox (LXC)
+
+Create a Debian or Alpine LXC, install Docker (or Docker + Compose), copy this
+folder in, and run `docker compose up -d --build`. The container exposes port
+3000 and stores all state in the mounted `./data` directory. Nothing else is
+required — no database, no external network access at runtime.
+
+The container starts as root only to create and fix ownership of the mounted
+data directory, then runs the server as an unprivileged user.
+
+## Local development
+
+```bash
+npm install
+npm run dev
+```
+
+The app runs at <http://localhost:3000> and writes to `./data` in the project
+directory. `npm run build` produces the standalone server used by the Docker
+image.
+
+## Signing in
+
+On first boot every route redirects to `/setup`, which creates the administrator
+and lets you set the site name, header/logo and accent colour. Once setup is
+complete you are signed in and the normal login page takes over.
+
+New installs have OIDC switched off and use local accounts. Manage further
+accounts in **Settings → Users**, and disable local sign-ups once your team
+exists.
+
+Sessions are JWT cookies signed with a secret stored in `data/config/secret`.
+Set `AUTH_SECRET` to manage it yourself, for example when running multiple
+replicas.
+
+## OIDC with Authentik
+
+1. In Authentik, create an **OAuth2/OpenID Provider** and an application.
+2. Set the redirect URI to
+   `https://wiki.example.com/api/auth/callback/oidc`.
+3. Copy the client ID and client secret.
+4. In the wiki, open **Settings → Single sign-on**:
+   - enable OIDC
+   - issuer: `https://authentik.example.com/application/o/<app-slug>/`
+   - paste the client ID and secret
+5. Save, sign out, and use **Continue with …** on the login page.
+
+The issuer must be reachable from the wiki container. Metadata is discovered
+from `<issuer>/.well-known/openid-configuration`. Set `AUTH_URL` to the public
+origin so callbacks and cookies use the right scheme and host.
+
+## Using the wiki
+
+- **Create** pages and folders from the buttons at the bottom of the sidebar.
+- **Move** a page or folder by dragging it onto a folder (or onto a page to put
+  it alongside). Dragging to empty space in the tree moves it to the root.
+- **Rename** or **delete** from the `⋯` menu on any row.
+- **Home page** is any regular page with *Pin as home page* checked in the
+  editor. It sits bold at the top of the sidebar, and each user can turn off
+  “Open home page on start” in the account menu.
+- **Branding**: a *header* image is a wide graphic that replaces both the square
+  logo and the site name in the sidebar; a *logo* image only replaces the square
+  mark. Set one or the other.
+- **Search** filters titles and page contents.
+
+Editor shortcuts: `Ctrl/Cmd + S` saves, `Ctrl/Cmd + E` switches between rich
+text and Markdown source.
+
+Markdown links to other files use relative paths and are rewritten:
+
+```md
+[Editor setup](../getting-started/editor.md)
+```
+
+## Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATA_DIR` | `./data` | Root for pages, uploads, users and settings |
+| `AUTH_URL` | inferred | Public origin, used for OIDC callbacks |
+| `AUTH_SECRET` | generated | Session signing secret |
+| `PORT` | `3000` | Port for the standalone server |
+
+Everything else — branding, colours, public access, sign-ups, OIDC, the home
+page — lives in **Settings** (a standalone control panel) and is stored in
+`data/config/settings.json`.
+
+## Backups
+
+```bash
+tar czf wiki-backup.tar.gz data
+```
+
+Restore with `tar xzf wiki-backup.tar.gz` into the same place and restart the
+container. Pages are ordinary Markdown, so they also open in Obsidian, VS Code
+or any other editor.
+
+## Notes
+
+- Uploaded images are served from `/media/...`. Branding images are public so
+  the login page can show them; page images honour the wiki's access rules.
+- Editing always requires a signed-in account, even when public access is on.
+- The sidebar file tree is read from disk on each request and kept in memory
+  with mtime validation plus a filesystem watcher, so editing files directly on
+  the host shows up without a restart.

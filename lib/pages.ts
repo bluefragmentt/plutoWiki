@@ -1,0 +1,637 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import matter from "gray-matter";
+import chokidar from "chokidar";
+import {
+  assertInsidePages,
+  folderToDir,
+  isValidSlug,
+  normalizeSlug,
+  PAGES_DIR,
+  parentOfSlug,
+  slugifyTitle,
+  slugToFile,
+  titleFromSlug,
+} from "./paths";
+import { getSettings, saveSettings } from "./config";
+import type { Page, PageMeta, PageTreeNode } from "./types";
+
+type CacheEntry = { mtimeMs: number; page: Page };
+
+const pageCache = new Map<string, CacheEntry>();
+
+function clearCaches() {
+  pageCache.clear();
+}
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __wikiWatcher: { close: () => Promise<void> } | undefined;
+  // eslint-disable-next-line no-var
+  var __wikiSeeded: boolean | undefined;
+}
+
+async function ensureWatcher() {
+  if (globalThis.__wikiWatcher) return;
+  try {
+    const watcher = chokidar.watch(PAGES_DIR, {
+      ignoreInitial: true,
+      depth: 30,
+      awaitWriteFinish: { stabilityThreshold: 120, pollInterval: 40 },
+    });
+    watcher.on("all", () => clearCaches());
+    globalThis.__wikiWatcher = watcher as unknown as { close: () => Promise<void> };
+  } catch {
+    // Watching is best effort; mtime checks still pick up external edits.
+  }
+}
+
+function toIso(value: unknown, fallback: string): string {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString();
+  }
+  if (typeof value === "string") {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  if (typeof value === "number") {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  return fallback;
+}
+
+function normalizeTags(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((tag) => String(tag).trim()).filter(Boolean).slice(0, 40);
+  }
+  if (typeof value === "string") {
+    return value
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+      .slice(0, 40);
+  }
+  return [];
+}
+
+async function readPageFile(slug: string): Promise<Page> {
+  const normalized = normalizeSlug(slug);
+  if (!isValidSlug(normalized)) throw new Error("Invalid page path");
+  const file = assertInsidePages(slugToFile(normalized));
+  const stat = await fs.stat(file);
+  const cached = pageCache.get(normalized);
+  if (cached && cached.mtimeMs === stat.mtimeMs) return cached.page;
+
+  const raw = await fs.readFile(file, "utf8");
+  const parsed = matter(raw);
+  const data = parsed.data as Record<string, unknown>;
+  const fallbackDate = stat.mtime.toISOString();
+  const page: Page = {
+    slug: normalized,
+    title:
+      typeof data.title === "string" && data.title.trim()
+        ? data.title.trim()
+        : titleFromSlug(normalized),
+    pinned: data.pinned === true,
+    tags: normalizeTags(data.tags),
+    created: toIso(data.created, stat.birthtime.toISOString()),
+    updated: toIso(data.updated, fallbackDate),
+    size: stat.size,
+    content: parsed.content.replace(/^\n+/, ""),
+    frontmatter: data,
+  };
+  pageCache.set(normalized, { mtimeMs: stat.mtimeMs, page });
+  return page;
+}
+
+async function walk(
+  dir: string,
+  folders: string[],
+  files: string[],
+): Promise<void> {
+  let entries;
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const relative = path
+        .relative(PAGES_DIR, abs)
+        .split(path.sep)
+        .join("/");
+      folders.push(relative);
+      await walk(abs, folders, files);
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
+      files.push(
+        path
+          .relative(PAGES_DIR, abs)
+          .split(path.sep)
+          .join("/")
+          .replace(/\.md$/i, ""),
+      );
+    }
+  }
+}
+
+async function ensureSeeded(): Promise<void> {
+  if (globalThis.__wikiSeeded) return;
+  try {
+    await fs.mkdir(PAGES_DIR, { recursive: true });
+    const folders: string[] = [];
+    const files: string[] = [];
+    await walk(PAGES_DIR, folders, files);
+    if (files.length === 0) {
+      await writeSeedPages();
+    }
+    globalThis.__wikiSeeded = true;
+  } catch {
+    globalThis.__wikiSeeded = true;
+  }
+  await ensureWatcher();
+}
+
+function seedFrontmatter(title: string, pinned = false) {
+  const now = new Date().toISOString();
+  return {
+    title,
+    pinned,
+    tags: [] as string[],
+    created: now,
+    updated: now,
+  };
+}
+
+async function writeSeedPages() {
+  const home = `A calm place for your notes, runbooks and documentation. Everything here is a plain \`.md\` file on disk — back it up by copying the \`data\` folder.
+
+![Wiki](https://img.shields.io/badge/Self--hosted-markdown-4c8dff?style=for-the-badge&logo=markdown)
+
+## Start here
+
+| I want to… | Open |
+| --- | --- |
+| Create my first page | Getting Started → Creating pages |
+| Learn the editor | Getting Started → Editor |
+| Point it at my identity provider | Getting Started → Configuration |
+
+## What you get
+
+- A persistent file tree in the left sidebar, with drag and drop
+- A WYSIWYG editor that speaks Markdown, and a raw Markdown mode
+- YAML frontmatter in every file (title, tags, pinned, timestamps)
+- Optional public access, local accounts, and generic OIDC login
+- One \`./data\` folder holds pages, uploads and configuration
+
+> Paste badges, tables and raw HTML anywhere — they render in the viewer and in the rich text editor.
+`;
+
+  const creatingPages = `Pages live in \`data/pages\` as ordinary Markdown files. Folders on disk become folders in the sidebar.
+
+## Create pages and folders
+
+Use **New page** or **New folder** at the bottom of the sidebar. Pick a parent folder to nest the new item. Names are turned into URL-safe file names, while the display title is stored in frontmatter.
+
+## Move things around
+
+Drag a page or folder onto another folder to move it. Drop it on a page to place it beside that page. Renaming from the row menu changes the file name; the title stays in frontmatter.
+
+## Frontmatter
+
+\`\`\`yaml
+---
+title: Creating pages
+pinned: false
+tags: [guides, editing]
+created: 2026-01-01T09:00:00.000Z
+updated: 2026-01-02T11:30:00.000Z
+---
+\`\`\`
+
+\`pinned: true\` puts the page at the top of the sidebar as the home page. Only one page is pinned at a time.
+`;
+
+  const editor = `The toolbar button at the top right of the editor switches between **rich text** and **Markdown source**. The keyboard shortcut is \`Ctrl/Cmd + E\`.
+
+- Rich text is powered by a WYSIWYG editor that serialises straight to Markdown.
+- Source mode is a real code editor with Markdown highlighting.
+- \`Ctrl/Cmd + S\` saves without leaving the keyboard.
+
+## Badges and images
+
+Any image URL works, including shields.io badges:
+
+![Build](https://img.shields.io/badge/build-passing-brightgreen?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+Upload images with the image button in the toolbar; they are stored under \`data/uploads/pages\`.
+
+## Tables
+
+| Mode | Shortcut | Notes |
+| --- | --- | --- |
+| Rich text | \`Ctrl/Cmd + E\` | Markdown shortcuts like \`#\` and \`-\` work |
+| Source | \`Ctrl/Cmd + E\` | Full Markdown control |
+`;
+
+  const configuration = `Everything is configured from **Settings** (admins only).
+
+## Branding and colour
+
+Change the site name, logo, favicon, login background and every core colour. Upload a logo or paste an image URL.
+
+## Access
+
+- **Public access off (default)** — every route requires a login.
+- **Public access on** — pages are readable by anyone, editing still requires a login.
+- **Local accounts** — username and password. The administrator is created during first-run setup.
+- **OIDC** — disabled until you enable it. Works with Authentik or any OpenID Connect provider.
+
+## OIDC with Authentik
+
+1. Create an OAuth2/OpenID provider in Authentik.
+2. Add the redirect URI \`https://your-wiki.example.com/api/auth/callback/oidc\`.
+3. Copy the client ID and client secret into Settings → Single sign-on.
+4. Set the issuer to \`https://authentik.example.com/application/o/<slug>/\`.
+
+## Backups
+
+Copy the entire \`data\` directory. That is pages, uploads, accounts and settings. Restoring is copying it back.
+`;
+
+  const files: Array<[string, string, string, boolean]> = [
+    ["home", "Home", home, true],
+    ["getting-started/creating-pages", "Creating pages", creatingPages, false],
+    ["getting-started/editor", "Editor", editor, false],
+    ["getting-started/configuration", "Configuration", configuration, false],
+  ];
+
+  for (const [slug, title, content, pinned] of files) {
+    const file = assertInsidePages(slugToFile(slug));
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    const body = matter.stringify(content, seedFrontmatter(title, pinned));
+    await fs.writeFile(file, body, "utf8");
+  }
+}
+
+export async function listPages(): Promise<PageMeta[]> {
+  await ensureSeeded();
+  const folders: string[] = [];
+  const files: string[] = [];
+  await walk(PAGES_DIR, folders, files);
+  const pages: PageMeta[] = [];
+  for (const slug of files) {
+    try {
+      const page = await readPageFile(slug);
+      pages.push({
+        slug: page.slug,
+        title: page.title,
+        pinned: page.pinned,
+        tags: page.tags,
+        created: page.created,
+        updated: page.updated,
+        size: page.size,
+      });
+    } catch {
+      // Skip unreadable files rather than breaking the whole sidebar.
+    }
+  }
+  pages.sort((a, b) => a.title.localeCompare(b.title));
+  return pages;
+}
+
+export async function getPage(slug: string): Promise<Page | null> {
+  await ensureSeeded();
+  try {
+    return await readPageFile(slug);
+  } catch {
+    return null;
+  }
+}
+
+export async function getHomePage(): Promise<PageMeta | null> {
+  const pages = await listPages();
+  if (pages.length === 0) return null;
+  const settings = await getSettings();
+  const configured = pages.find((page) => page.slug === settings.site.homePage);
+  if (configured) return configured;
+  const pinned = pages.find((page) => page.pinned);
+  if (pinned) return pinned;
+  return pages.find((page) => page.slug === "home") ?? pages[0];
+}
+
+export async function getTree(): Promise<PageTreeNode[]> {
+  await ensureSeeded();
+  const folders: string[] = [];
+  const files: string[] = [];
+  await walk(PAGES_DIR, folders, files);
+  const home = await getHomePage();
+  const pages: PageMeta[] = [];
+  for (const slug of files) {
+    if (home && slug === home.slug) continue;
+    try {
+      const page = await readPageFile(slug);
+      pages.push({
+        slug: page.slug,
+        title: page.title,
+        pinned: page.pinned,
+        tags: page.tags,
+        created: page.created,
+        updated: page.updated,
+        size: page.size,
+      });
+    } catch {
+      // ignore unreadable pages
+    }
+  }
+
+  const build = (parent: string): PageTreeNode[] => {
+    const childFolders = folders
+      .filter((folder) => parentOfSlug(folder) === parent)
+      .sort((a, b) =>
+        a.split("/").pop()!.localeCompare(b.split("/").pop()!),
+      )
+      .map<PageTreeNode>((folder) => ({
+        type: "folder",
+        name: folder.split("/").pop()!,
+        path: folder,
+        children: build(folder),
+      }));
+    const childPages = pages
+      .filter((page) => parentOfSlug(page.slug) === parent)
+      .sort((a, b) => a.title.localeCompare(b.title))
+      .map<PageTreeNode>((page) => ({
+        type: "page",
+        name: page.slug.split("/").pop()!,
+        slug: page.slug,
+        title: page.title,
+        pinned: page.pinned,
+        updated: page.updated,
+      }));
+    return [...childFolders, ...childPages];
+  };
+
+  return build("");
+}
+
+async function writePageFile(
+  slug: string,
+  content: string,
+  data: Record<string, unknown>,
+) {
+  const file = assertInsidePages(slugToFile(slug));
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const normalized = content.replace(/\r\n/g, "\n").replace(/\s+$/, "") + "\n";
+  const body = matter.stringify(normalized, data as Record<string, never>);
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(tmp, body, "utf8");
+  await fs.rename(tmp, file);
+}
+
+async function unpinOthers(keepSlug: string) {
+  const folders: string[] = [];
+  const files: string[] = [];
+  await walk(PAGES_DIR, folders, files);
+  for (const slug of files) {
+    if (slug === keepSlug) continue;
+    try {
+      const page = await readPageFile(slug);
+      if (!page.pinned) continue;
+      const data = { ...page.frontmatter, pinned: false };
+      await writePageFile(slug, page.content, data);
+      pageCache.delete(slug);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export async function savePage(
+  slug: string,
+  input: {
+    content: string;
+    title?: string;
+    pinned?: boolean;
+    tags?: string[] | string;
+  },
+): Promise<Page> {
+  const existing = await getPage(slug);
+  if (!existing) throw new Error("Page not found");
+  const now = new Date().toISOString();
+  const data: Record<string, unknown> = { ...existing.frontmatter };
+  data.title =
+    typeof input.title === "string" && input.title.trim()
+      ? input.title.trim()
+      : existing.title;
+  data.updated = now;
+  data.created = existing.created || now;
+  if (input.pinned !== undefined) data.pinned = Boolean(input.pinned);
+  if (input.tags !== undefined) data.tags = normalizeTags(input.tags);
+  await writePageFile(slug, input.content ?? "", data);
+  pageCache.delete(slug);
+  if (input.pinned === true) {
+    await unpinOthers(slug);
+    await saveSettings({ site: { homePage: slug } });
+  } else if (input.pinned === false) {
+    const settings = await getSettings();
+    if (settings.site.homePage === slug) {
+      await saveSettings({ site: { homePage: "" } });
+    }
+  }
+  const page = await readPageFile(slug);
+  return page;
+}
+
+async function uniqueSlug(base: string, parent: string): Promise<string> {
+  const prefix = parent ? `${parent}/` : "";
+  let candidate = `${prefix}${base}`;
+  let counter = 2;
+  while (true) {
+    try {
+      await fs.access(slugToFile(candidate));
+      candidate = `${prefix}${base}-${counter++}`;
+    } catch {
+      return candidate;
+    }
+  }
+}
+
+export async function createPage(input: {
+  title: string;
+  parent?: string;
+  content?: string;
+}): Promise<Page> {
+  await ensureSeeded();
+  const parent = normalizeSlug(input.parent ?? "");
+  if (parent && !isValidSlug(parent)) throw new Error("Invalid folder");
+  const title = input.title.trim().slice(0, 200) || "Untitled";
+  const base = slugifyTitle(title);
+  const slug = await uniqueSlug(base, parent);
+  if (!isValidSlug(slug)) throw new Error("Invalid page name");
+  const now = new Date().toISOString();
+  await fs.mkdir(path.dirname(assertInsidePages(slugToFile(slug))), {
+    recursive: true,
+  });
+  await writePageFile(slug, input.content ?? "", {
+    title,
+    pinned: false,
+    tags: [],
+    created: now,
+    updated: now,
+  });
+  clearCaches();
+  return readPageFile(slug);
+}
+
+export async function createFolder(input: {
+  name: string;
+  parent?: string;
+}): Promise<string> {
+  await ensureSeeded();
+  const parent = normalizeSlug(input.parent ?? "");
+  if (parent && !isValidSlug(parent)) throw new Error("Invalid folder");
+  const name = slugifyTitle(input.name.trim().slice(0, 120) || "folder");
+  const target = parent ? `${parent}/${name}` : name;
+  if (!isValidSlug(target)) throw new Error("Invalid folder name");
+  await fs.mkdir(assertInsidePages(folderToDir(target)), { recursive: true });
+  clearCaches();
+  return target;
+}
+
+export async function pathKind(target: string): Promise<"page" | "folder" | null> {
+  const normalized = normalizeSlug(target);
+  if (!isValidSlug(normalized)) return null;
+  try {
+    const stat = await fs.stat(assertInsidePages(slugToFile(normalized)));
+    if (stat.isFile()) return "page";
+  } catch {
+    // not a page
+  }
+  try {
+    const stat = await fs.stat(assertInsidePages(folderToDir(normalized)));
+    if (stat.isDirectory()) return "folder";
+  } catch {
+    // not a folder
+  }
+  return null;
+}
+
+export async function movePath(from: string, to: string): Promise<string> {
+  await ensureSeeded();
+  const source = normalizeSlug(from);
+  if (!isValidSlug(source)) throw new Error("Invalid source path");
+  let destination = normalizeSlug(to);
+  if (!isValidSlug(destination)) throw new Error("Invalid destination path");
+  const kind = await pathKind(source);
+  if (!kind) throw new Error("Source not found");
+
+  // Dropping onto a folder moves inside it.
+  const destKind = await pathKind(destination);
+  if (destKind === "folder" && destination === parentOfSlug(source)) {
+    return source;
+  }
+  if (destKind === "folder") {
+    const name = source.split("/").pop()!;
+    destination = `${destination}/${name}`;
+  }
+  if (destination === source) return source;
+  if (destination.startsWith(source + "/")) {
+    throw new Error("Cannot move a folder inside itself");
+  }
+
+  const sourceAbs = assertInsidePages(
+    kind === "folder" ? folderToDir(source) : slugToFile(source),
+  );
+  const destAbs = assertInsidePages(
+    kind === "folder" ? folderToDir(destination) : slugToFile(destination),
+  );
+  if (destAbs === sourceAbs) return source;
+  try {
+    await fs.access(destAbs);
+    throw new Error("Destination already exists");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  await fs.mkdir(path.dirname(destAbs), { recursive: true });
+  await fs.rename(sourceAbs, destAbs);
+  clearCaches();
+  const settings = await getSettings();
+  if (kind === "page" && settings.site.homePage === source) {
+    await saveSettings({ site: { homePage: destination } });
+  }
+  if (kind === "folder" && settings.site.homePage.startsWith(source + "/")) {
+    await saveSettings({
+      site: { homePage: destination + settings.site.homePage.slice(source.length) },
+    });
+  }
+  return destination;
+}
+
+export async function deletePath(target: string): Promise<void> {
+  const normalized = normalizeSlug(target);
+  if (!isValidSlug(normalized)) throw new Error("Invalid path");
+  const kind = await pathKind(normalized);
+  if (!kind) throw new Error("Not found");
+  const abs = assertInsidePages(
+    kind === "folder" ? folderToDir(normalized) : slugToFile(normalized),
+  );
+  await fs.rm(abs, { recursive: true, force: true });
+  clearCaches();
+  const settings = await getSettings();
+  if (
+    settings.site.homePage === normalized ||
+    settings.site.homePage.startsWith(normalized + "/")
+  ) {
+    await saveSettings({ site: { homePage: "" } });
+  }
+}
+
+export type SearchHit = {
+  slug: string;
+  title: string;
+  snippet: string;
+  updated: string;
+};
+
+export async function searchPages(query: string): Promise<SearchHit[]> {
+  const term = query.trim().toLowerCase();
+  if (term.length < 1) return [];
+  const metas = await listPages();
+  const hits: SearchHit[] = [];
+  for (const meta of metas) {
+    let page: Page | null = null;
+    try {
+      page = await readPageFile(meta.slug);
+    } catch {
+      continue;
+    }
+    if (!page) continue;
+    const titleIndex = page.title.toLowerCase().indexOf(term);
+    const bodyIndex = page.content.toLowerCase().indexOf(term);
+    if (titleIndex === -1 && bodyIndex === -1) continue;
+    let snippet = "";
+    if (bodyIndex !== -1) {
+      const start = Math.max(0, bodyIndex - 40);
+      const end = Math.min(page.content.length, bodyIndex + term.length + 80);
+      snippet = page.content
+        .slice(start, end)
+        .replace(/\s+/g, " ")
+        .trim();
+      if (start > 0) snippet = "…" + snippet;
+      if (end < page.content.length) snippet = snippet + "…";
+    }
+    hits.push({
+      slug: meta.slug,
+      title: meta.title,
+      snippet,
+      updated: meta.updated,
+    });
+    if (hits.length >= 25) break;
+  }
+  return hits;
+}
+

@@ -1,0 +1,55 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import SettingsPanel from "@/components/SettingsPanel";
+import { getSessionUser } from "@/lib/auth";
+import { getSettings } from "@/lib/config";
+import { listPages } from "@/lib/pages";
+import { setupRequired } from "@/lib/setup";
+import { listUsers } from "@/lib/users";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Settings" };
+
+export default async function SettingsPage() {
+  if (await setupRequired()) redirect("/setup");
+
+  const user = await getSessionUser();
+  if (!user) redirect("/login?next=/settings");
+
+  if (user.role !== "admin") {
+    return (
+      <div className="settings-page">
+        <header className="settings-topbar">
+          <Link href="/" className="settings-back">
+            ← Back
+          </Link>
+          <h1>Settings</h1>
+        </header>
+        <div className="settings-body">
+          <div className="settings-inner">
+            <p>Administrators only.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const [settings, users, pages] = await Promise.all([
+    getSettings(),
+    listUsers(),
+    listPages(),
+  ]);
+
+  return (
+    <SettingsPanel
+      initial={{
+        ...settings,
+        oidc: { ...settings.oidc, clientSecret: "" },
+      }}
+      hasSecret={Boolean(settings.oidc.clientSecret)}
+      users={users}
+      pages={pages.map((page) => ({ slug: page.slug, title: page.title }))}
+      currentUserId={user.id}
+    />
+  );
+}
