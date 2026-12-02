@@ -13,6 +13,8 @@ import { Image } from "@tiptap/extension-image";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
+import { CALLOUT_LABELS, EDITOR_CALLOUTS } from "@/lib/callout-types";
+import { applyCallout, Callout } from "@/lib/tiptap-callout";
 
 export type RichTextHandle = {
   getMarkdown: () => string;
@@ -24,6 +26,7 @@ const extensions = [
   }),
   Image.configure({ inline: false, allowBase64: false }),
   TableKit.configure({ table: { resizable: false } }),
+  Callout,
   Placeholder.configure({
     placeholder: "Start writing… Markdown shortcuts like # and - work here.",
   }),
@@ -97,13 +100,14 @@ const RichText = forwardRef<
     title: string,
     active: boolean,
     action: () => void,
+    extraClass = "",
   ) {
     return (
       <button
         type="button"
         key={label}
         title={title}
-        className={active ? "active" : ""}
+        className={[active ? "active" : "", extraClass].filter(Boolean).join(" ")}
         onMouseDown={(event) => event.preventDefault()}
         onClick={action}
         disabled={!editor}
@@ -152,6 +156,18 @@ const RichText = forwardRef<
         )}
         {toolButton("</>", "Code block", Boolean(editor?.isActive("codeBlock")), () =>
           chain()?.toggleCodeBlock().run(),
+        )}
+        <span className="divider" />
+        {EDITOR_CALLOUTS.map((type) =>
+          toolButton(
+            CALLOUT_LABELS[type],
+            `Callout: ${CALLOUT_LABELS[type]}`,
+            Boolean(editor?.isActive("callout", { type })),
+            () => {
+              if (editor) applyCallout(editor, type);
+            },
+            `callout-btn callout-${type}`,
+          ),
         )}
         <span className="divider" />
         {toolButton("Link", "Add link", Boolean(editor?.isActive("link")), () => {

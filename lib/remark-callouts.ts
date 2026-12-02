@@ -1,3 +1,5 @@
+import { CALLOUT_LABELS, CALLOUT_MARKER, type CalloutType } from "./callout-types";
+
 type MdNode = {
   type: string;
   value?: string;
@@ -5,30 +7,6 @@ type MdNode = {
   data?: { hName?: string; hProperties?: Record<string, unknown> };
   [key: string]: unknown;
 };
-
-/** `> [!NOTE]`, `> [!warning] Custom title`, `> [!tip]-` (folded). */
-const MARKER = /^\[!([a-z][a-z0-9_-]*)\]([+-]?)[ \t]*/i;
-
-/** GitHub's five types plus the rest of Obsidian's set. */
-const TYPES = new Set([
-  "note",
-  "info",
-  "todo",
-  "tip",
-  "hint",
-  "success",
-  "important",
-  "abstract",
-  "example",
-  "question",
-  "warning",
-  "caution",
-  "danger",
-  "failure",
-  "error",
-  "bug",
-  "quote",
-]);
 
 function applyCallout(node: MdNode): boolean {
   const children = node.children ?? [];
@@ -38,11 +16,12 @@ function applyCallout(node: MdNode): boolean {
   const [first, ...inline] = paragraph.children ?? [];
   if (!first || first.type !== "text") return false;
 
-  const match = MARKER.exec(first.value ?? "");
+  const match = CALLOUT_MARKER.exec(first.value ?? "");
   if (!match) return false;
 
-  const type = match[1].toLowerCase();
-  if (!TYPES.has(type)) return false;
+  const type = match[1].toLowerCase() as CalloutType;
+  const label = CALLOUT_LABELS[type];
+  if (!label) return false;
 
   // The marker sits on the first line; a soft line break starts the body.
   const after = (first.value ?? "").slice(match[0].length);
@@ -58,9 +37,7 @@ function applyCallout(node: MdNode): boolean {
         hName: folded ? "summary" : "span",
         hProperties: { className: "callout-title" },
       },
-      children: [
-        { type: "text", value: custom || type[0].toUpperCase() + type.slice(1) },
-      ],
+      children: [{ type: "text", value: custom || label }],
     },
     ...(body.trim() || inline.length
       ? [
