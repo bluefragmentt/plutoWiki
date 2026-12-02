@@ -398,7 +398,8 @@ async function writePageFile(
   await fs.rename(tmp, file);
 }
 
-async function unpinOthers(keepSlug: string) {
+async function unpinOthers(keepSlug: string): Promise<string[]> {
+  const changed: string[] = [];
   const folders: string[] = [];
   const files: string[] = [];
   await walk(PAGES_DIR, folders, files);
@@ -410,10 +411,12 @@ async function unpinOthers(keepSlug: string) {
       const data = { ...page.frontmatter, pinned: false };
       await writePageFile(slug, page.content, data);
       pageCache.delete(slug);
+      changed.push(slug);
     } catch {
       // ignore
     }
   }
+  return changed;
 }
 
 export async function savePage(
@@ -440,8 +443,10 @@ export async function savePage(
   if (input.tags !== undefined) data.tags = normalizeTags(input.tags);
   await writePageFile(slug, input.content ?? "", data);
   pageCache.delete(slug);
+  const paths = [`${slug}.md`];
   if (input.pinned === true) {
-    await unpinOthers(slug);
+    // Pinning also unpins the previous home page, so record that file too.
+    paths.push(...(await unpinOthers(slug)).map((other) => `${other}.md`));
     await saveSettings({ site: { homePage: slug } });
   } else if (input.pinned === false) {
     const settings = await getSettings();
@@ -450,7 +455,7 @@ export async function savePage(
     }
   }
   const page = await readPageFile(slug);
-  await recordChange(options.message ?? `Edit ${slug}`, options.actor);
+  await recordChange(options.message ?? `Edit ${slug}`, options.actor, paths);
   return page;
 }
 
@@ -498,7 +503,7 @@ export async function createPage(
   });
   clearCaches();
   const page = await readPageFile(slug);
-  await recordChange(`Create ${slug}`, actor);
+  await recordChange(`Create ${slug}`, actor, [`${slug}.md`]);
   return page;
 }
 
@@ -587,7 +592,11 @@ export async function movePath(
       site: { homePage: destination + settings.site.homePage.slice(source.length) },
     });
   }
-  await recordChange(`Move ${source} to ${destination}`, actor);
+  const paths =
+    kind === "folder"
+      ? [source, destination]
+      : [`${source}.md`, `${destination}.md`];
+  await recordChange(`Move ${source} to ${destination}`, actor, paths);
   return destination;
 }
 
@@ -605,6 +614,7 @@ export async function deletePath(
     ),
     slug: normalized,
     kind,
+    deletedBy: actor,
   });
   clearCaches();
   const settings = await getSettings();
@@ -614,7 +624,9 @@ export async function deletePath(
   ) {
     await saveSettings({ site: { homePage: "" } });
   }
-  await recordChange(`Delete ${normalized}`, actor);
+  await recordChange(`Delete ${normalized}`, actor, [
+    kind === "folder" ? normalized : `${normalized}.md`,
+  ]);
 }
 
 export async function getBacklinks(

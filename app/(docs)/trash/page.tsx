@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import TrashList from "@/components/TrashList";
 import { getSessionUser } from "@/lib/auth";
 import { listTrash } from "@/lib/trash";
@@ -8,7 +8,7 @@ export const metadata = { title: "Deleted pages" };
 
 export default async function TrashPage() {
   const user = await getSessionUser();
-  if (user?.role !== "admin") notFound();
+  if (!user) redirect("/login?next=/trash");
 
   const entries = await listTrash();
 
@@ -24,7 +24,7 @@ export default async function TrashPage() {
       {entries.length === 0 ? (
         <p className="empty-text">Deleted pages appear here and can be restored.</p>
       ) : (
-        <TrashList entries={entries} />
+        <TrashList entries={entries} admin={user.role === "admin"} />
       )}
     </>
   );

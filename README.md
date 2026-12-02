@@ -24,7 +24,8 @@ file on disk, so your knowledge base is portable by default: back it up with
   `data/pages/.git`. **History** on a page lists its changes, shows the diff
   for each one, and restores an older version.
 - **Trash** — deleting a page or folder moves it aside instead of erasing it.
-  Administrators restore or purge deleted items from **Deleted pages**.
+  Anyone signed in restores items from **Deleted pages**; administrators can
+  also purge one item or empty the trash.
 - **Wiki links** — `[[Page title]]` links between pages, “Linked from”
   backlinks, and links to pages that do not exist yet open the editor and
   create them.
@@ -145,8 +146,9 @@ origin so callbacks and cookies use the right scheme and host.
 - **Move** a page or folder by dragging it onto a folder (or onto a page to put
   it alongside). Dragging to empty space in the tree moves it to the root.
 - **Rename** or **delete** from the `⋯` menu on any row. Delete moves the
-  item to the trash; administrators can restore it from **Deleted pages** in
-  the account menu.
+  item to the trash; anyone signed in can restore it from **Deleted pages** in
+  the account menu. Restoring a folder brings back the files that are missing
+  and leaves files that already exist untouched.
 - **History** on a page lists every saved change with its diff, and restores
   any earlier version.
 - **Home page** is any regular page with *Pin as home page* checked in the

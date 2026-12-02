@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import RestoreVersion from "@/components/RestoreVersion";
 import { getSessionUser } from "@/lib/auth";
-import { fileDiff, historyReady, pageHistory } from "@/lib/history";
+import { fileDiff, historyError, historyReady, pageHistory } from "@/lib/history";
 import { getPage } from "@/lib/pages";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +43,7 @@ export default async function HistoryPage({
 
   const available = await historyReady();
   const entries = available ? await pageHistory(page.slug) : [];
+  const error = historyError();
   const selected =
     entries.find((entry) => entry.sha === commit)?.sha ??
     entries[0]?.sha ??
@@ -61,13 +62,18 @@ export default async function HistoryPage({
         </div>
       </header>
 
+      {error && available && entries.length > 0 && (
+        <p className="error-text">{error}</p>
+      )}
+
       {!available ? (
         <p className="empty-text">
-          Page history needs git on the server. Saves still work without it.
+          {error ??
+            "Page history needs git on the server. Saves still work without it."}
         </p>
       ) : entries.length === 0 ? (
         <p className="empty-text">
-          Nothing recorded yet. Changes are kept from now on.
+          {error ?? "Nothing recorded yet. Changes are kept from now on."}
         </p>
       ) : (
         <div className="history">

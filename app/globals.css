@@ -2070,6 +2070,18 @@ textarea {
   margin-top: 14px;
 }
 
+.trash-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.trash-note {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .trash-list {
   display: flex;
   flex-direction: column;

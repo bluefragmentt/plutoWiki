@@ -15,9 +15,6 @@ export async function POST(req: Request) {
   if (!isSameOrigin(req)) return forbidden("Cross-origin request blocked");
   const user = await getSessionUser();
   if (!user) return unauthorized();
-  if (user.role !== "admin") {
-    return forbidden("Only administrators can restore pages");
-  }
 
   const body = await readJson<{ id?: string }>(req);
   if (!body || typeof body.id !== "string") {
@@ -25,8 +22,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    await restoreTrash(body.id, user.username ?? user.name);
-    return json({ ok: true });
+    const result = await restoreTrash(body.id, user.username ?? user.name);
+    return json({ ok: true, ...result });
   } catch (error) {
     return badRequest(
       error instanceof Error ? error.message : "Could not restore the page",
