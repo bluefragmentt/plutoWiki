@@ -152,6 +152,24 @@ Markdown links to other files use relative paths and are rewritten:
 [Editor setup](../getting-started/editor.md)
 ```
 
+Callouts use the GitHub and Obsidian blockquote syntax, with an optional title
+and a `+` or `-` after the marker to open or fold the callout:
+
+```md
+> [!NOTE]
+> Something worth knowing.
+
+> [!WARNING] Custom title
+> Careful here.
+
+> [!TIP]-
+> Hidden until the reader opens it.
+```
+
+Supported types: `note`, `info`, `todo`, `tip`, `hint`, `success`, `important`,
+`abstract`, `example`, `question`, `warning`, `caution`, `danger`, `failure`,
+`error`, `bug` and `quote`.
+
 ## Configuration
 
 | Variable | Default | Purpose |

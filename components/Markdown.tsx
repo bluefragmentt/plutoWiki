@@ -4,6 +4,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import Link from "next/link";
 import { normalizeSlug, parentOfSlug } from "@/lib/paths";
+import remarkCallouts from "@/lib/remark-callouts";
 import remarkWikiLinks from "@/lib/remark-wiki-links";
 import { wikiIndex, type WikiPageRef } from "@/lib/wiki-links";
 
@@ -19,6 +20,11 @@ const sanitizeSchema = {
       ),
       "className",
     ],
+    div: [...(defaultSchema.attributes?.div ?? []), "className"],
+    span: [...(defaultSchema.attributes?.span ?? []), "className"],
+    p: [...(defaultSchema.attributes?.p ?? []), "className"],
+    summary: [...(defaultSchema.attributes?.summary ?? []), "className"],
+    details: [...(defaultSchema.attributes?.details ?? []), "className", "open"],
   },
 };
 
@@ -105,6 +111,7 @@ export default function Markdown({
       <ReactMarkdown
         remarkPlugins={[
           remarkGfm,
+          remarkCallouts,
           [remarkWikiLinks, { pageSlug, index }],
         ]}
         rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
