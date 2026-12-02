@@ -21,7 +21,7 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     DATA_DIR=/data
 
-RUN apk add --no-cache su-exec \
+RUN apk add --no-cache su-exec git \
     && addgroup -g 1001 -S nodejs \
     && adduser -S nextjs -u 1001 \
     && mkdir -p /data/pages /data/uploads/branding /data/uploads/pages /data/config \

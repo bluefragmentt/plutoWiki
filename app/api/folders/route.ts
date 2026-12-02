@@ -38,7 +38,7 @@ export async function DELETE(req: Request) {
   const target = new URL(req.url).searchParams.get("path");
   if (!target) return badRequest("A folder path is required");
   try {
-    await deletePath(target);
+    await deletePath(target, user.username ?? user.name);
     return json({ ok: true });
   } catch (error) {
     return badRequest(error instanceof Error ? error.message : "Could not delete");

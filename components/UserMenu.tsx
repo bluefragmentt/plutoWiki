@@ -80,6 +80,11 @@ export default function UserMenu({ user }: { user: SessionUser | null }) {
               <GearIcon size={14} /> Settings
             </Link>
           )}
+          {user.role === "admin" && (
+            <Link className="menu-item" href="/trash" onClick={() => setOpen(false)}>
+              Deleted pages
+            </Link>
+          )}
           <button
             type="button"
             className="menu-item"

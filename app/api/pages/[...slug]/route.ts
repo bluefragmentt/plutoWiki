@@ -50,12 +50,16 @@ export async function PUT(req: Request, { params }: Params) {
   if (!existing) return notFound("Page not found");
 
   try {
-    const page = await savePage(slug.join("/"), {
-      content: body.content,
-      title: typeof body.title === "string" ? body.title : undefined,
-      pinned: typeof body.pinned === "boolean" ? body.pinned : undefined,
-      tags: body.tags,
-    });
+    const page = await savePage(
+      slug.join("/"),
+      {
+        content: body.content,
+        title: typeof body.title === "string" ? body.title : undefined,
+        pinned: typeof body.pinned === "boolean" ? body.pinned : undefined,
+        tags: body.tags,
+      },
+      { actor: user.username ?? user.name },
+    );
     return json({ ok: true, page });
   } catch (error) {
     return badRequest(error instanceof Error ? error.message : "Could not save");
@@ -68,7 +72,7 @@ export async function DELETE(req: Request, { params }: Params) {
   if (!user) return unauthorized();
   const { slug } = await params;
   try {
-    await deletePath(slug.join("/"));
+    await deletePath(slug.join("/"), user.username ?? user.name);
     return json({ ok: true });
   } catch (error) {
     return badRequest(error instanceof Error ? error.message : "Could not delete");

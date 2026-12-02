@@ -14,6 +14,8 @@ import {
   titleFromSlug,
 } from "./paths";
 import { getSettings, saveSettings } from "./config";
+import { recordChange } from "./history";
+import { moveToTrash } from "./trash";
 import { pageLinksTo, wikiIndex } from "./wiki-links";
 import type { Page, PageMeta, PageTreeNode } from "./types";
 
@@ -38,6 +40,8 @@ async function ensureWatcher() {
     const watcher = chokidar.watch(PAGES_DIR, {
       ignoreInitial: true,
       depth: 30,
+      // The history repository lives in .git; its churn is not a page edit.
+      ignored: /(^|[/\\])\./,
       awaitWriteFinish: { stabilityThreshold: 120, pollInterval: 40 },
     });
     watcher.on("all", () => clearCaches());
@@ -420,6 +424,7 @@ export async function savePage(
     pinned?: boolean;
     tags?: string[] | string;
   },
+  options: { actor?: string | null; message?: string } = {},
 ): Promise<Page> {
   const existing = await getPage(slug);
   if (!existing) throw new Error("Page not found");
@@ -445,6 +450,7 @@ export async function savePage(
     }
   }
   const page = await readPageFile(slug);
+  await recordChange(options.message ?? `Edit ${slug}`, options.actor);
   return page;
 }
 
@@ -462,18 +468,30 @@ async function uniqueSlug(base: string, parent: string): Promise<string> {
   }
 }
 
-export async function createPage(input: {
-  title: string;
-  parent?: string;
-  content?: string;
-}): Promise<Page> {
+export async function createPage(
+  input: {
+    title: string;
+    parent?: string;
+    content?: string;
+    /** Create at this exact slug instead of deriving one from the title. */
+    slug?: string;
+  },
+  actor?: string | null,
+): Promise<Page> {
   await ensureSeeded();
   const parent = normalizeSlug(input.parent ?? "");
   if (parent && !isValidSlug(parent)) throw new Error("Invalid folder");
-  const title = input.title.trim().slice(0, 200) || "Untitled";
-  const base = slugifyTitle(title);
-  const slug = await uniqueSlug(base, parent);
+  const requested = input.slug ? normalizeSlug(input.slug) : "";
+  if (requested && !isValidSlug(requested)) throw new Error("Invalid page name");
+  const title =
+    input.title.trim().slice(0, 200) ||
+    (requested ? titleFromSlug(requested) : "Untitled");
+  const slug = requested || (await uniqueSlug(slugifyTitle(title), parent));
   if (!isValidSlug(slug)) throw new Error("Invalid page name");
+  if (requested) {
+    const existing = await getPage(requested);
+    if (existing) return existing;
+  }
   const now = new Date().toISOString();
   await fs.mkdir(path.dirname(assertInsidePages(slugToFile(slug))), {
     recursive: true,
@@ -486,7 +504,9 @@ export async function createPage(input: {
     updated: now,
   });
   clearCaches();
-  return readPageFile(slug);
+  const page = await readPageFile(slug);
+  await recordChange(`Create ${slug}`, actor);
+  return page;
 }
 
 export async function createFolder(input: {
@@ -522,7 +542,11 @@ export async function pathKind(target: string): Promise<"page" | "folder" | null
   return null;
 }
 
-export async function movePath(from: string, to: string): Promise<string> {
+export async function movePath(
+  from: string,
+  to: string,
+  actor?: string | null,
+): Promise<string> {
   await ensureSeeded();
   const source = normalizeSlug(from);
   if (!isValidSlug(source)) throw new Error("Invalid source path");
@@ -570,18 +594,27 @@ export async function movePath(from: string, to: string): Promise<string> {
       site: { homePage: destination + settings.site.homePage.slice(source.length) },
     });
   }
+  await recordChange(`Move ${source} to ${destination}`, actor);
   return destination;
 }
 
-export async function deletePath(target: string): Promise<void> {
+export async function deletePath(
+  target: string,
+  actor?: string | null,
+): Promise<void> {
   const normalized = normalizeSlug(target);
   if (!isValidSlug(normalized)) throw new Error("Invalid path");
   const kind = await pathKind(normalized);
   if (!kind) throw new Error("Not found");
-  const abs = assertInsidePages(
-    kind === "folder" ? folderToDir(normalized) : slugToFile(normalized),
-  );
-  await fs.rm(abs, { recursive: true, force: true });
+  const page = kind === "page" ? await getPage(normalized) : null;
+  await moveToTrash({
+    source: assertInsidePages(
+      kind === "folder" ? folderToDir(normalized) : slugToFile(normalized),
+    ),
+    slug: normalized,
+    kind,
+    title: page?.title ?? normalized.split("/").filter(Boolean).pop() ?? normalized,
+  });
   clearCaches();
   const settings = await getSettings();
   if (
@@ -590,6 +623,7 @@ export async function deletePath(target: string): Promise<void> {
   ) {
     await saveSettings({ site: { homePage: "" } });
   }
+  await recordChange(`Delete ${normalized}`, actor);
 }
 
 export async function getBacklinks(

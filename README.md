@@ -20,6 +20,14 @@ file on disk, so your knowledge base is portable by default: back it up with
 - **Persistent file tree sidebar** — search at the top, the pinned home page
   under it, a collapsible tree with drag and drop, and your five most recently
   viewed pages at the bottom.
+- **Page history** — every save is committed to a git repository inside
+  `data/pages/.git`. **History** on a page lists its changes, shows the diff
+  for each one, and restores an older version.
+- **Trash** — deleting a page or folder moves it aside instead of erasing it.
+  Administrators restore or purge deleted items from **Deleted pages**.
+- **Wiki links** — `[[Page title]]` links between pages, “Linked from”
+  backlinks, and links to pages that do not exist yet open the editor and
+  create them.
 - **Authentication** — local username/password accounts by default, with an
   optional generic OIDC provider (Authentik, Keycloak, Authelia…) enabled from
   Settings.
@@ -46,6 +54,8 @@ Everything the wiki owns lives under `./data`:
 ```
 data/
 ├── pages/            # your Markdown pages (nested folders allowed)
+│   └── .git/         # page history, one commit per change
+├── trash/            # deleted pages and folders, restorable
 ├── uploads/
 │   ├── branding/     # logo, favicon, login background
 │   └── pages/        # images uploaded from the editor
@@ -134,7 +144,11 @@ origin so callbacks and cookies use the right scheme and host.
 - **Create** pages and folders from the buttons at the bottom of the sidebar.
 - **Move** a page or folder by dragging it onto a folder (or onto a page to put
   it alongside). Dragging to empty space in the tree moves it to the root.
-- **Rename** or **delete** from the `⋯` menu on any row.
+- **Rename** or **delete** from the `⋯` menu on any row. Delete moves the
+  item to the trash; administrators can restore it from **Deleted pages** in
+  the account menu.
+- **History** on a page lists every saved change with its diff, and restores
+  any earlier version.
 - **Home page** is any regular page with *Pin as home page* checked in the
   editor. It sits bold at the top of the sidebar, and each user can turn off
   “Open home page on start” in the account menu.
@@ -146,10 +160,15 @@ origin so callbacks and cookies use the right scheme and host.
 Editor shortcuts: `Ctrl/Cmd + S` saves, `Ctrl/Cmd + E` switches between rich
 text and Markdown source.
 
-Markdown links to other files use relative paths and are rewritten:
+Markdown links to other files use relative paths and are rewritten, and
+`[[Double bracket]]` links resolve by title. A wiki link to a page that does
+not exist yet is shown differently and opens the editor when clicked, creating
+the page at that name:
 
 ```md
 [Editor setup](../getting-started/editor.md)
+
+See also [[Runbook]] and [[Getting started/Editor]].
 ```
 
 Callouts use the GitHub and Obsidian blockquote syntax, with an optional title
@@ -191,7 +210,11 @@ tar czf wiki-backup.tar.gz data
 ```
 
 Restore with `tar xzf wiki-backup.tar.gz` into the same place and restart the
-container. Pages are ordinary Markdown, so they also open in Obsidian, VS Code
+container. The archive includes `data/pages/.git`, so page history travels with
+the pages, and `git -C data/pages log` works on any machine with git.
+
+Page history needs the `git` binary. The Docker image installs it; when running
+from source, install git or edits are still saved but no history is kept. Pages are ordinary Markdown, so they also open in Obsidian, VS Code
 or any other editor.
 
 ## Notes

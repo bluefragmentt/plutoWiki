@@ -60,8 +60,20 @@ export default function Markdown({
   const components: Components = {
     a({ href, children, title, className }) {
       const classes = typeof className === "string" ? className : "";
-      // A [[link]] to a page that does not exist yet: show it, do not 404.
+      // A [[link]] to a page that does not exist yet: offer to create it.
       if (classes.includes("wikilink-new")) {
+        const target = href?.startsWith("/p/") ? href.slice(3) : null;
+        if (target) {
+          return (
+            <Link
+              href={`/edit/${target}?new=1`}
+              className={classes}
+              title={title ?? "Create this page"}
+            >
+              {children}
+            </Link>
+          );
+        }
         return (
           <span
             className={classes}

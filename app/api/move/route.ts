@@ -21,7 +21,11 @@ export async function POST(req: Request) {
     return badRequest("Source and destination are required");
   }
   try {
-    const destination = await movePath(body.from, body.to);
+    const destination = await movePath(
+      body.from,
+      body.to,
+      user.username ?? user.name,
+    );
     return json({ ok: true, path: destination });
   } catch (error) {
     return badRequest(error instanceof Error ? error.message : "Could not move");

@@ -74,6 +74,11 @@ export default async function PageRoute({
         </div>
         <div className="page-meta">
           <span>Updated {updatedLabel}</span>
+          {user && (
+            <Link className="meta-link" href={`/history/${page.slug}`}>
+              History
+            </Link>
+          )}
           {page.tags.map((tag) => (
             <span className="chip" key={tag}>
               {tag}

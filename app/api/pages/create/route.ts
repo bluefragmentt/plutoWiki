@@ -24,11 +24,14 @@ export async function POST(req: Request) {
     return badRequest("A title is required");
   }
   try {
-    const page = await createPage({
-      title: body.title,
-      parent: body.parent,
-      content: typeof body.content === "string" ? body.content : "",
-    });
+    const page = await createPage(
+      {
+        title: body.title,
+        parent: body.parent,
+        content: typeof body.content === "string" ? body.content : "",
+      },
+      user.username ?? user.name,
+    );
     return json({ ok: true, slug: page.slug, page });
   } catch (error) {
     return serverError(error instanceof Error ? error.message : "Could not create page");

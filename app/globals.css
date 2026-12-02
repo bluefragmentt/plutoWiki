@@ -1979,3 +1979,136 @@ textarea {
   border-radius: 50%;
   background: var(--callout-color);
 }
+
+/* ---------- history & trash ---------- */
+
+.meta-link {
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.meta-link:hover {
+  color: var(--content-text);
+}
+
+.history {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 24px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list a {
+  display: block;
+  padding: 9px 11px;
+  border-radius: 7px;
+  color: var(--content-text);
+  text-decoration: none;
+}
+
+.history-list a:hover {
+  background: var(--hover);
+}
+
+.history-list a.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.history-list strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.history-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.diff {
+  margin: 0;
+  padding: 14px 16px;
+  background: #151518;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.diff-add {
+  color: #7ee2a8;
+}
+
+.diff-del {
+  color: #ff8f8a;
+}
+
+.diff-hunk {
+  color: #8ab4ff;
+}
+
+.history-restore {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.trash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trash-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.trash-item strong {
+  display: block;
+  font-weight: 600;
+}
+
+.trash-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.trash-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .history {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
