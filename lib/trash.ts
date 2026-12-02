@@ -3,15 +3,14 @@ import path from "node:path";
 import { DATA_DIR, folderToDir, isValidSlug, normalizeSlug, slugToFile } from "./paths";
 import { recordChange } from "./history";
 
-export const TRASH_DIR = path.join(DATA_DIR, "trash");
+const TRASH_DIR = path.join(DATA_DIR, "trash");
 
-export type TrashKind = "page" | "folder";
+type TrashKind = "page" | "folder";
 
 export type TrashEntry = {
   id: string;
   slug: string;
   kind: TrashKind;
-  title: string;
   deletedAt: string;
 };
 
@@ -27,14 +26,20 @@ function safeId(id: string): string {
   return id;
 }
 
+function entryFile(entry: { id: string; kind: TrashKind }): string {
+  return path.join(TRASH_DIR, entry.kind === "page" ? `${entry.id}.md` : entry.id);
+}
+
+function metaFile(id: string): string {
+  return path.join(TRASH_DIR, `${id}.json`);
+}
+
 async function readMeta(id: string): Promise<Meta> {
-  const raw = await fs.readFile(path.join(TRASH_DIR, `${id}.json`), "utf8");
-  const meta = JSON.parse(raw) as Meta;
-  if (!meta?.slug || (meta.kind !== "page" && meta.kind !== "folder")) {
+  const meta = JSON.parse(await fs.readFile(metaFile(id), "utf8")) as Meta;
+  const slug = normalizeSlug(meta?.slug ?? "");
+  if ((meta?.kind !== "page" && meta?.kind !== "folder") || !isValidSlug(slug)) {
     throw new Error("Invalid deleted page");
   }
-  const slug = normalizeSlug(meta.slug);
-  if (!isValidSlug(slug)) throw new Error("Invalid deleted page");
   return { ...meta, slug };
 }
 
@@ -42,28 +47,16 @@ export async function moveToTrash(input: {
   source: string;
   slug: string;
   kind: TrashKind;
-  title: string;
-}): Promise<string> {
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const id = `${stamp}__${encodeURIComponent(input.slug)}`;
+}): Promise<void> {
+  const id = `${new Date().toISOString().replace(/[:.]/g, "-")}__${encodeURIComponent(input.slug)}`;
   await fs.mkdir(TRASH_DIR, { recursive: true });
-  const target = path.join(
-    TRASH_DIR,
-    input.kind === "page" ? `${id}.md` : id,
-  );
-  await fs.rename(input.source, target);
+  await fs.rename(input.source, entryFile({ id, kind: input.kind }));
   const meta: Meta = {
     slug: input.slug,
     kind: input.kind,
-    title: input.title,
     deletedAt: new Date().toISOString(),
   };
-  await fs.writeFile(
-    path.join(TRASH_DIR, `${id}.json`),
-    JSON.stringify(meta),
-    "utf8",
-  );
-  return id;
+  await fs.writeFile(metaFile(id), JSON.stringify(meta), "utf8");
 }
 
 export async function listTrash(): Promise<TrashEntry[]> {
@@ -86,17 +79,12 @@ export async function listTrash(): Promise<TrashEntry[]> {
   return entries.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 }
 
-/** Puts the entry back where it was. Returns the restored slug. */
 export async function restoreTrash(
   id: string,
   actor?: string | null,
-): Promise<string> {
+): Promise<void> {
   safeId(id);
   const meta = await readMeta(id);
-  const source = path.join(
-    TRASH_DIR,
-    meta.kind === "page" ? `${id}.md` : id,
-  );
   const destination =
     meta.kind === "page" ? slugToFile(meta.slug) : folderToDir(meta.slug);
 
@@ -108,19 +96,14 @@ export async function restoreTrash(
   }
 
   await fs.mkdir(path.dirname(destination), { recursive: true });
-  await fs.rename(source, destination);
-  await fs.rm(path.join(TRASH_DIR, `${id}.json`), { force: true });
+  await fs.rename(entryFile({ id, kind: meta.kind }), destination);
+  await fs.rm(metaFile(id), { force: true });
   await recordChange(`Restore ${meta.slug}`, actor);
-  return meta.slug;
 }
 
 export async function purgeTrash(id: string): Promise<void> {
   safeId(id);
-  for (const candidate of [`${id}.md`, id]) {
-    await fs.rm(path.join(TRASH_DIR, candidate), {
-      recursive: true,
-      force: true,
-    });
-  }
-  await fs.rm(path.join(TRASH_DIR, `${id}.json`), { force: true });
+  const meta = await readMeta(id);
+  await fs.rm(entryFile({ id, kind: meta.kind }), { recursive: true, force: true });
+  await fs.rm(metaFile(id), { force: true });
 }

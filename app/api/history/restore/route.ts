@@ -32,13 +32,15 @@ export async function POST(req: Request) {
   if (content === null) return notFound("That version is not available");
 
   try {
-    const actor = user.username ?? user.name;
-    const saved = await savePage(
+    await savePage(
       slug,
       { content },
-      { actor, message: `Restore ${slug} to ${body.sha.slice(0, 7)}` },
+      {
+        actor: user.username ?? user.name,
+        message: `Restore ${slug} to ${body.sha.slice(0, 7)}`,
+      },
     );
-    return json({ ok: true, page: saved });
+    return json({ ok: true });
   } catch (error) {
     return badRequest(
       error instanceof Error ? error.message : "Could not restore that version",

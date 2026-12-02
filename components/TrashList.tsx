@@ -49,10 +49,9 @@ export default function TrashList({ entries }: { entries: TrashEntry[] }) {
         {entries.map((entry) => (
           <li key={entry.id}>
             <div className="trash-item">
-              <strong>{entry.title}</strong>
+              <strong>{entry.slug}</strong>
               <span className="trash-meta">
-                {entry.kind} · {entry.slug} · deleted{" "}
-                {formatDate(entry.deletedAt)}
+                {entry.kind} · deleted {formatDate(entry.deletedAt)}
               </span>
             </div>
             <div className="trash-actions">

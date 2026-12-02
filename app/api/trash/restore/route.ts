@@ -25,8 +25,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    const slug = await restoreTrash(body.id, user.username ?? user.name);
-    return json({ ok: true, slug });
+    await restoreTrash(body.id, user.username ?? user.name);
+    return json({ ok: true });
   } catch (error) {
     return badRequest(
       error instanceof Error ? error.message : "Could not restore the page",

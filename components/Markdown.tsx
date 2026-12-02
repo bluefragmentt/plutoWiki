@@ -61,26 +61,15 @@ export default function Markdown({
     a({ href, children, title, className }) {
       const classes = typeof className === "string" ? className : "";
       // A [[link]] to a page that does not exist yet: offer to create it.
-      if (classes.includes("wikilink-new")) {
-        const target = href?.startsWith("/p/") ? href.slice(3) : null;
-        if (target) {
-          return (
-            <Link
-              href={`/edit/${target}?new=1`}
-              className={classes}
-              title={title ?? "Create this page"}
-            >
-              {children}
-            </Link>
-          );
-        }
+      if (classes.includes("wikilink-new") && href?.startsWith("/p/")) {
         return (
-          <span
+          <Link
+            href={`/edit/${href.slice(3)}?new=1`}
             className={classes}
-            title={title ?? "No page with this title yet"}
+            title={title ?? "Create this page"}
           >
             {children}
-          </span>
+          </Link>
         );
       }
       const internal = href ? internalHref(href, pageSlug) : null;

@@ -19,13 +19,6 @@ export default async function TrashPage() {
         <div className="page-title-row">
           <h1>Deleted pages</h1>
         </div>
-        <div className="page-meta">
-          <span>
-            {entries.length === 0
-              ? "Nothing has been deleted"
-              : `${entries.length} item${entries.length === 1 ? "" : "s"} in the trash`}
-          </span>
-        </div>
       </header>
 
       {entries.length === 0 ? (

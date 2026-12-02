@@ -42,7 +42,7 @@ export default async function HistoryPage({
   if (!page) notFound();
 
   const available = await historyReady();
-  const entries = available ? await pageHistory(page.slug, 20) : [];
+  const entries = available ? await pageHistory(page.slug) : [];
   const selected =
     entries.find((entry) => entry.sha === commit)?.sha ??
     entries[0]?.sha ??
@@ -58,13 +58,6 @@ export default async function HistoryPage({
           <Link className="btn" href={`/p/${page.slug}`}>
             View page
           </Link>
-        </div>
-        <div className="page-meta">
-          <span>
-            {entries.length === 0
-              ? "No recorded changes"
-              : `${entries.length} recent change${entries.length === 1 ? "" : "s"}`}
-          </span>
         </div>
       </header>
 

@@ -482,16 +482,9 @@ export async function createPage(
   const parent = normalizeSlug(input.parent ?? "");
   if (parent && !isValidSlug(parent)) throw new Error("Invalid folder");
   const requested = input.slug ? normalizeSlug(input.slug) : "";
-  if (requested && !isValidSlug(requested)) throw new Error("Invalid page name");
-  const title =
-    input.title.trim().slice(0, 200) ||
-    (requested ? titleFromSlug(requested) : "Untitled");
+  const title = input.title.trim().slice(0, 200) || "Untitled";
   const slug = requested || (await uniqueSlug(slugifyTitle(title), parent));
   if (!isValidSlug(slug)) throw new Error("Invalid page name");
-  if (requested) {
-    const existing = await getPage(requested);
-    if (existing) return existing;
-  }
   const now = new Date().toISOString();
   await fs.mkdir(path.dirname(assertInsidePages(slugToFile(slug))), {
     recursive: true,
@@ -606,14 +599,12 @@ export async function deletePath(
   if (!isValidSlug(normalized)) throw new Error("Invalid path");
   const kind = await pathKind(normalized);
   if (!kind) throw new Error("Not found");
-  const page = kind === "page" ? await getPage(normalized) : null;
   await moveToTrash({
     source: assertInsidePages(
       kind === "folder" ? folderToDir(normalized) : slugToFile(normalized),
     ),
     slug: normalized,
     kind,
-    title: page?.title ?? normalized.split("/").filter(Boolean).pop() ?? normalized,
   });
   clearCaches();
   const settings = await getSettings();

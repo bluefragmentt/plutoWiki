@@ -18,9 +18,10 @@ let commits: Promise<unknown> = Promise.resolve();
 
 function git(args: string[]): Promise<string> {
   return run("git", ["-C", PAGES_DIR, ...args], {
+    // Ignore the host's git config: commits must not depend on the user's
+    // signing keys, hooks or templates.
     env: {
       ...process.env,
-      GIT_TERMINAL_PROMPT: "0",
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_CONFIG_GLOBAL: "/dev/null",
     },
@@ -56,12 +57,7 @@ async function init(): Promise<boolean> {
       .stat(path.join(PAGES_DIR, ".git"))
       .then(() => true)
       .catch(() => false);
-    if (!existing) {
-      await git(["init", "-q"]);
-      await git(["config", "user.name", "PlutoWiki"]);
-      await git(["config", "user.email", "wiki@localhost"]);
-      await git(["config", "commit.gpgsign", "false"]);
-    }
+    if (!existing) await git(["init", "-q"]);
     await commit("Initial import");
     return true;
   } catch {
@@ -98,15 +94,12 @@ function validRevision(sha: string): boolean {
   return /^[0-9a-f]{7,40}$/i.test(sha);
 }
 
-export async function pageHistory(
-  slug: string,
-  limit = 20,
-): Promise<HistoryEntry[]> {
+export async function pageHistory(slug: string): Promise<HistoryEntry[]> {
   if (!(await historyReady())) return [];
   try {
     const out = await git([
       "log",
-      `--max-count=${Math.max(1, Math.min(limit, 100))}`,
+      "--max-count=20",
       "--format=%H%x1f%aI%x1f%an%x1f%s",
       "--",
       `${slug}.md`,
