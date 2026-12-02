@@ -16,6 +16,7 @@ optional single sign-on.
 ![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-5FA04E?logo=nodedotjs&logoColor=white)
 ![Docker ready](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 ![Markdown storage](https://img.shields.io/badge/storage-Markdown-4C8DFF?logo=markdown&logoColor=white)
+![MIT license](https://img.shields.io/badge/license-MIT-3DA639?logo=opensourceinitiative&logoColor=white)
 
 ## Contents
 
@@ -31,6 +32,7 @@ optional single sign-on.
 - [Local development](#local-development)
 - [Troubleshooting](#troubleshooting)
 - [Notes](#notes)
+- [License](#license)
 
 ## Features
 
@@ -343,3 +345,7 @@ the container. Pages are re-read when their modification time changes.
 - The sidebar file tree is kept in memory with mtime validation plus a
   filesystem watcher. It is rebuilt from disk on restart, so there is no
   separate index to corrupt.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
