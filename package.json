@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "description": "Self-hosted markdown documentation wiki with flat-file storage",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bluefragmentt/plutoWiki.git"
+  },
   "engines": {
     "node": ">=20"
   },
