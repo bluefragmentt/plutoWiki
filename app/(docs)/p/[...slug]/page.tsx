@@ -4,7 +4,7 @@ import Markdown from "@/components/Markdown";
 import RecentsTracker from "@/components/RecentsTracker";
 import { getSessionUser } from "@/lib/auth";
 import { getSettings } from "@/lib/config";
-import { getPage } from "@/lib/pages";
+import { getBacklinks, getPage, listPages } from "@/lib/pages";
 import { EditIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -32,14 +32,17 @@ export default async function PageRoute({
 }) {
   const { slug } = await params;
   const pageSlug = slug.join("/");
-  const [page, user, settings] = await Promise.all([
+  const [page, user, settings, pages] = await Promise.all([
     getPage(pageSlug),
     getSessionUser(),
     getSettings(),
+    listPages(),
   ]);
 
   if (!page) notFound();
   if (!user && !settings.access.publicAccess) notFound();
+
+  const backlinks = await getBacklinks(page.slug, pages);
 
   const segments = page.slug.split("/");
   const updated = new Date(page.updated);
@@ -79,7 +82,20 @@ export default async function PageRoute({
         </div>
       </header>
 
-      <Markdown content={page.content} pageSlug={page.slug} />
+      <Markdown content={page.content} pageSlug={page.slug} pages={pages} />
+
+      {backlinks.length > 0 && (
+        <section className="backlinks">
+          <h2>Linked from</h2>
+          <ul>
+            {backlinks.map((entry) => (
+              <li key={entry.slug}>
+                <Link href={`/p/${entry.slug}`}>{entry.title}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {settings.site.footer && (
         <footer className="page-footer">{settings.site.footer}</footer>

@@ -12,6 +12,8 @@ services:
       # callbacks and secure cookies use the right origin:
       # AUTH_URL: https://wiki.example.com
       # AUTH_SECRET: replace-with-a-long-random-string
+      # Set for the first run so only you can claim the admin account, then remove.
+      # SETUP_TOKEN: replace-with-a-one-time-secret
     volumes:
       - ./data:/data
     healthcheck:

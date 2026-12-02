@@ -130,7 +130,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   access: {
     publicAccess: false,
-    allowSignup: true,
+    allowSignup: false,
   },
   oidc: {
     enabled: false,

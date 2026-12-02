@@ -520,7 +520,12 @@ export default function Sidebar({
         </div>
 
         <div className="recents">
-          <h4>Recents</h4>
+          <div className="recents-head">
+            <h4>Recents</h4>
+            <Link href="/recent" onClick={onNavigate}>
+              All changes
+            </Link>
+          </div>
           {recents.map((entry) => (
             <Link key={entry.slug} href={`/p/${entry.slug}`} onClick={onNavigate}>
               {entry.title}

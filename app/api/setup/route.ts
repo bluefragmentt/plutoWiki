@@ -1,6 +1,6 @@
 import { badRequest, forbidden, isSameOrigin, json, readJson } from "@/lib/api";
 import { getSettings, saveSettings } from "@/lib/config";
-import { setupRequired } from "@/lib/setup";
+import { setupRequired, setupTokenValid } from "@/lib/setup";
 import { createCredentialsUser } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
@@ -26,8 +26,13 @@ export async function POST(req: Request) {
       header?: string;
       accent?: string;
       publicAccess?: boolean;
+      allowSignup?: boolean;
+      setupToken?: string;
     }>(req);
     if (!body) return badRequest("Invalid request body");
+    if (!setupTokenValid(body.setupToken)) {
+      return forbidden("Invalid setup token");
+    }
 
     const user = await createCredentialsUser(
       {
@@ -48,7 +53,10 @@ export async function POST(req: Request) {
       theme: {
         accent: typeof body.accent === "string" ? body.accent : current.theme.accent,
       },
-      access: { publicAccess: Boolean(body.publicAccess) },
+      access: {
+        publicAccess: Boolean(body.publicAccess),
+        allowSignup: Boolean(body.allowSignup),
+      },
     });
 
     return json({ ok: true, username: user.username });

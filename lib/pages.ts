@@ -14,6 +14,7 @@ import {
   titleFromSlug,
 } from "./paths";
 import { getSettings, saveSettings } from "./config";
+import { pageLinksTo, wikiIndex } from "./wiki-links";
 import type { Page, PageMeta, PageTreeNode } from "./types";
 
 type CacheEntry = { mtimeMs: number; page: Page };
@@ -184,6 +185,7 @@ async function writeSeedPages() {
 - A persistent file tree in the left sidebar, with drag and drop
 - A WYSIWYG editor that speaks Markdown, and a raw Markdown mode
 - YAML frontmatter in every file (title, tags, pinned, timestamps)
+- \`[[Double bracket]]\` links between pages, with backlinks on every page
 - Optional public access, local accounts, and generic OIDC login
 - One \`./data\` folder holds pages, uploads and configuration
 
@@ -588,6 +590,23 @@ export async function deletePath(target: string): Promise<void> {
   ) {
     await saveSettings({ site: { homePage: "" } });
   }
+}
+
+export async function getBacklinks(
+  slug: string,
+  pages?: PageMeta[],
+): Promise<PageMeta[]> {
+  const metas = pages ?? (await listPages());
+  const index = wikiIndex(metas);
+  const backlinks: PageMeta[] = [];
+  for (const meta of metas) {
+    if (meta.slug === slug) continue;
+    const page = await getPage(meta.slug);
+    if (page && pageLinksTo(page.content, meta.slug, slug, index)) {
+      backlinks.push(meta);
+    }
+  }
+  return backlinks.sort((a, b) => b.updated.localeCompare(a.updated));
 }
 
 export type SearchHit = {

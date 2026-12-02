@@ -16,11 +16,25 @@ type AuthInstance = NextAuthResult;
 let cached: { key: string; instance: AuthInstance } | null = null;
 
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const MAX_TRACKED_ATTEMPTS = 5000;
+
+/** Keep the throttle map bounded so failed logins cannot grow it forever. */
+function pruneLoginAttempts(now: number): void {
+  if (loginAttempts.size < MAX_TRACKED_ATTEMPTS) return;
+  for (const [key, entry] of loginAttempts) {
+    if (entry.resetAt < now) loginAttempts.delete(key);
+  }
+  for (const key of loginAttempts.keys()) {
+    if (loginAttempts.size < MAX_TRACKED_ATTEMPTS) break;
+    loginAttempts.delete(key);
+  }
+}
 
 function throttleLogin(key: string): boolean {
   const now = Date.now();
   const entry = loginAttempts.get(key);
   if (!entry || entry.resetAt < now) {
+    pruneLoginAttempts(now);
     loginAttempts.set(key, { count: 1, resetAt: now + 10 * 60 * 1000 });
     return true;
   }

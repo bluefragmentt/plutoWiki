@@ -148,7 +148,10 @@ async function readSettingsFile(): Promise<Settings> {
 async function writeSettings(settings: Settings): Promise<void> {
   await ensureDataDirs();
   const tmp = path.join(CONFIG_DIR, `.settings-${process.pid}-${Date.now()}.json`);
-  await fs.writeFile(tmp, JSON.stringify(settings, null, 2) + "\n", "utf8");
+  await fs.writeFile(tmp, JSON.stringify(settings, null, 2) + "\n", {
+    encoding: "utf8",
+    mode: 0o600,
+  });
   await fs.rename(tmp, SETTINGS_FILE);
   settingsCache = null;
 }

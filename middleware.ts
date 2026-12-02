@@ -10,6 +10,39 @@ export const config = {
   ],
 };
 
+/**
+ * Build the public origin for redirects. Next's internal request URL reports
+ * the container's own host (localhost), which would send browsers to the wrong
+ * place behind a reverse proxy or in Docker.
+ */
+function requestOrigin(req: NextRequest): string {
+  const configured = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL;
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      // fall through to the request headers
+    }
+  }
+  const proto =
+    req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+    req.nextUrl.protocol.replace(":", "") ||
+    "http";
+  const host =
+    req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    req.headers.get("host");
+  if (host && /^[a-zA-Z0-9.\-:\[\]]+$/.test(host)) {
+    return `${proto}://${host}`;
+  }
+  return req.nextUrl.origin;
+}
+
+function redirectTo(req: NextRequest, pathname: string, search = "") {
+  return NextResponse.redirect(
+    new URL(`${pathname}${search}`, requestOrigin(req)),
+  );
+}
+
 async function readSession(req: NextRequest) {
   const secret = await getAuthSecret();
   const candidates = ["authjs.session-token", "__Secure-authjs.session-token"];
@@ -44,8 +77,9 @@ export default async function middleware(req: NextRequest) {
     publicAccess = settings.access.publicAccess;
     firstRun = needsSetup;
   } catch {
-    // If configuration cannot be read, let the server guards decide.
-    return NextResponse.next();
+    // Fail closed: without configuration we cannot tell whether this route
+    // needs a session, so refuse the request instead of exposing pages.
+    return new NextResponse("Configuration unavailable", { status: 503 });
   }
 
   if (firstRun) {
@@ -62,14 +96,11 @@ export default async function middleware(req: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Setup required" }, { status: 503 });
     }
-    const url = req.nextUrl.clone();
-    url.pathname = "/setup";
-    url.search = "";
-    return NextResponse.redirect(url);
+    return redirectTo(req, "/setup");
   }
 
   if (pathname === "/setup") {
-    return NextResponse.redirect(new URL("/", req.url));
+    return redirectTo(req, "/");
   }
 
   const isAuthPage = pathname === "/login" || pathname === "/signup";
@@ -80,8 +111,9 @@ export default async function middleware(req: NextRequest) {
   if (token) {
     if (isAuthPage) {
       const next = req.nextUrl.searchParams.get("next");
-      const target = next && next.startsWith("/") ? next : "/";
-      return NextResponse.redirect(new URL(target, req.url));
+      const target =
+        next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+      return redirectTo(req, target);
     }
     return NextResponse.next();
   }
@@ -92,10 +124,8 @@ export default async function middleware(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const url = req.nextUrl.clone();
-  url.pathname = "/login";
-  url.search = "";
   const next = `${pathname}${search}`;
-  if (next && next !== "/") url.searchParams.set("next", next);
-  return NextResponse.redirect(url);
+  const login = new URL("/login", requestOrigin(req));
+  if (next && next !== "/") login.searchParams.set("next", next);
+  return NextResponse.redirect(login);
 }

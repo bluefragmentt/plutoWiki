@@ -1766,3 +1766,119 @@ textarea {
 .setup-card .checkbox-row {
   margin-top: 4px;
 }
+
+.field-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.wikilink {
+  text-decoration: none;
+  border-bottom: 1px solid rgba(76, 141, 255, 0.45);
+}
+
+.wikilink:hover {
+  border-bottom-color: var(--accent);
+}
+
+.wikilink-new {
+  color: var(--muted);
+  border-bottom: 1px dashed var(--muted);
+  cursor: help;
+}
+
+.backlinks {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.backlinks h2 {
+  margin: 0 0 12px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.backlinks ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backlinks li a {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  font-size: 13px;
+  text-decoration: none;
+  color: var(--content-text);
+}
+
+.backlinks li a:hover {
+  border-color: var(--accent);
+}
+
+.recents-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recents-head h4 {
+  margin: 0;
+}
+
+.recents-head a {
+  font-size: 11px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.recents-head a:hover {
+  color: var(--sidebar-text);
+}
+
+.recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.recent-list li:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.recent-list a {
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.recent-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.empty-text {
+  color: var(--muted);
+}

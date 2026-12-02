@@ -15,7 +15,8 @@ file on disk, so your knowledge base is portable by default: back it up with
   (Tiptap, serialising straight to Markdown) and a Markdown source editor
   (CodeMirror 6) with one click or `Ctrl/Cmd + E`.
 - **Full Markdown rendering** — GitHub Flavored Markdown, tables, task lists,
-  raw HTML and inline images, so shields.io badges render everywhere.
+  raw HTML (sanitised before it reaches the page) and inline images, so
+  shields.io badges render everywhere.
 - **Persistent file tree sidebar** — search at the top, the pinned home page
   under it, a collapsible tree with drag and drop, and your five most recently
   viewed pages at the bottom.
@@ -58,11 +59,29 @@ data/
 
 Create a Debian or Alpine LXC, install Docker (or Docker + Compose), copy this
 folder in, and run `docker compose up -d --build`. The container exposes port
-3000 and stores all state in the mounted `./data` directory. Nothing else is
-required — no database, no external network access at runtime.
+3000 and stores all state in the mounted `./data` directory. No database or
+object storage is needed; local accounts work fully offline, while OIDC sign-in
+needs network access to your identity provider.
 
 The container starts as root only to create and fix ownership of the mounted
-data directory, then runs the server as an unprivileged user.
+data directory, then runs the server as an unprivileged user (`nextjs`, UID
+1001). If you would rather not start as root, set `user: "1001:1001"` in
+`docker-compose.yml` and make sure `./data` is writable by that UID.
+
+### Deploying behind HTTPS
+
+Run the container behind a TLS-terminating proxy (Caddy, Traefik, nginx) and set
+both variables in `docker-compose.yml`:
+
+```yaml
+environment:
+  AUTH_URL: https://wiki.example.com
+  AUTH_SECRET: <a long random string>
+```
+
+`AUTH_URL` must match the public origin exactly, or OIDC callbacks and secure
+cookies will point at the wrong host. If the proxy rewrites `Host`, forward the
+original with `X-Forwarded-Host` so cross-origin checks keep working.
 
 ## Local development
 
@@ -81,9 +100,14 @@ On first boot every route redirects to `/setup`, which creates the administrator
 and lets you set the site name, header/logo and accent colour. Once setup is
 complete you are signed in and the normal login page takes over.
 
-New installs have OIDC switched off and use local accounts. Manage further
-accounts in **Settings → Users**, and disable local sign-ups once your team
-exists.
+New installs have OIDC switched off, use local accounts, and leave local
+sign-ups **off**; the first-run wizard has a checkbox to allow them. Manage
+further accounts in **Settings → Users**.
+
+To protect a fresh install that is already reachable from the internet, set a
+`SETUP_TOKEN` environment variable before the first start. The wizard then asks
+for it, so nobody else can claim the administrator account. Remove the variable
+after setup; leaving it set does not affect normal sign-in.
 
 Sessions are JWT cookies signed with a secret stored in `data/config/secret`.
 Set `AUTH_SECRET` to manage it yourself, for example when running multiple
@@ -135,6 +159,7 @@ Markdown links to other files use relative paths and are rewritten:
 | `DATA_DIR` | `./data` | Root for pages, uploads, users and settings |
 | `AUTH_URL` | inferred | Public origin, used for OIDC callbacks |
 | `AUTH_SECRET` | generated | Session signing secret |
+| `SETUP_TOKEN` | unset | Optional secret required to complete first-run setup |
 | `PORT` | `3000` | Port for the standalone server |
 
 Everything else — branding, colours, public access, sign-ups, OIDC, the home

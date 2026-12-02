@@ -48,7 +48,10 @@ async function readUsers(): Promise<StoredUser[]> {
 async function writeUsers(users: StoredUser[]): Promise<void> {
   await ensureDataDirs();
   const tmp = `${USERS_FILE}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify({ users }, null, 2) + "\n", "utf8");
+  await fs.writeFile(tmp, JSON.stringify({ users }, null, 2) + "\n", {
+    encoding: "utf8",
+    mode: 0o600,
+  });
   await fs.rename(tmp, USERS_FILE);
   cache = null;
 }

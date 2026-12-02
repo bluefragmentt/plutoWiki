@@ -1,12 +1,32 @@
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import Link from "next/link";
 import { normalizeSlug, parentOfSlug } from "@/lib/paths";
+import remarkWikiLinks from "@/lib/remark-wiki-links";
+import { wikiIndex, type WikiPageRef } from "@/lib/wiki-links";
+
+// The default schema pins className on links to the footnote value, so drop
+// that tuple before allowing the wiki-link classes through.
+const sanitizeSchema = {
+  ...defaultSchema,
+  attributes: {
+    ...defaultSchema.attributes,
+    a: [
+      ...(defaultSchema.attributes?.a ?? []).filter(
+        (attribute) => !Array.isArray(attribute) || attribute[0] !== "className",
+      ),
+      "className",
+    ],
+  },
+};
 
 function internalHref(href: string, pageSlug: string): string | null {
   if (!href) return null;
   if (href.startsWith("#")) return href;
+  // Protocol-relative URLs (//evil.example) would leave the wiki.
+  if (href.startsWith("//")) return null;
   if (href.startsWith("/")) return href;
   if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return null;
   if (/\.md(#.*)?$/i.test(href)) {
@@ -23,22 +43,44 @@ function internalHref(href: string, pageSlug: string): string | null {
 export default function Markdown({
   content,
   pageSlug,
+  pages = [],
 }: {
   content: string;
   pageSlug: string;
+  pages?: WikiPageRef[];
 }) {
+  const index = wikiIndex(pages);
+
   const components: Components = {
-    a({ href, children, title }) {
+    a({ href, children, title, className }) {
+      const classes = typeof className === "string" ? className : "";
+      // A [[link]] to a page that does not exist yet: show it, do not 404.
+      if (classes.includes("wikilink-new")) {
+        return (
+          <span
+            className={classes}
+            title={title ?? "No page with this title yet"}
+          >
+            {children}
+          </span>
+        );
+      }
       const internal = href ? internalHref(href, pageSlug) : null;
       if (internal) {
         return (
-          <Link href={internal} title={title}>
+          <Link href={internal} title={title} className={classes || undefined}>
             {children}
           </Link>
         );
       }
       return (
-        <a href={href} title={title} target="_blank" rel="noreferrer noopener">
+        <a
+          href={href}
+          title={title}
+          className={classes || undefined}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
           {children}
         </a>
       );
@@ -61,8 +103,11 @@ export default function Markdown({
   return (
     <div className="prose">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeRaw]}
+        remarkPlugins={[
+          remarkGfm,
+          [remarkWikiLinks, { pageSlug, index }],
+        ]}
+        rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
         components={components}
       >
         {content}

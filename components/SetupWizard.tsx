@@ -8,9 +8,11 @@ import { ColorField, ImageField } from "./FormFields";
 export default function SetupWizard({
   defaultSiteName,
   defaultAccent,
+  requiresToken,
 }: {
   defaultSiteName: string;
   defaultAccent: string;
+  requiresToken: boolean;
 }) {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2>(1);
@@ -23,6 +25,8 @@ export default function SetupWizard({
   const [logo, setLogo] = useState("");
   const [accent, setAccent] = useState(defaultAccent);
   const [publicAccess, setPublicAccess] = useState(false);
+  const [allowSignup, setAllowSignup] = useState(false);
+  const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -61,6 +65,8 @@ export default function SetupWizard({
           header,
           accent,
           publicAccess,
+          allowSignup,
+          setupToken,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -157,6 +163,22 @@ export default function SetupWizard({
                 required
               />
             </div>
+            {requiresToken && (
+              <div className="field">
+                <label htmlFor="setup-token">Setup token</label>
+                <input
+                  id="setup-token"
+                  type="password"
+                  autoComplete="off"
+                  value={setupToken}
+                  onChange={(event) => setSetupToken(event.target.value)}
+                  required
+                />
+                <p className="field-hint">
+                  The value of the <code>SETUP_TOKEN</code> environment variable.
+                </p>
+              </div>
+            )}
             {error && <p className="error-text">{error}</p>}
             <div className="setup-actions">
               <span />
@@ -187,6 +209,14 @@ export default function SetupWizard({
                 onChange={(event) => setPublicAccess(event.target.checked)}
               />
               <span>Public access</span>
+            </label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={allowSignup}
+                onChange={(event) => setAllowSignup(event.target.checked)}
+              />
+              <span>Allow local sign-ups</span>
             </label>
             {error && <p className="error-text">{error}</p>}
             <div className="setup-actions">
