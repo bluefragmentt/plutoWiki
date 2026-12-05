@@ -8,6 +8,12 @@ version, and every five fixes bump the minor version.
 
 ## [Unreleased]
 
+### Added
+
+- The editor link dialog can link to a page or a branch as well as a web
+  address. It lists every page and branch with a search box, and choosing one
+  links to `/p/<slug>` or `/b/<path>`.
+
 ### Fixed
 
 - `update.sh` stopped with "not a git checkout" on installs whose app directory

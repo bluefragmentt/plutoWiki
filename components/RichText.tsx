@@ -6,6 +6,7 @@ import {
   useImperativeHandle,
   useReducer,
   useRef,
+  useState,
 } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -15,6 +16,27 @@ import { Placeholder } from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
 import { CALLOUT_LABELS, EDITOR_CALLOUTS } from "@/lib/callout-types";
 import { applyCallout, Callout } from "@/lib/tiptap-callout";
+import type { PageTreeNode } from "@/lib/types";
+
+type LinkTarget = {
+  kind: "page" | "branch";
+  label: string;
+  detail: string;
+  href: string;
+};
+
+function collectBranches(nodes: PageTreeNode[], out: LinkTarget[]) {
+  for (const node of nodes) {
+    if (node.type !== "branch") continue;
+    out.push({
+      kind: "branch",
+      label: node.name,
+      detail: node.path,
+      href: `/b/${node.path}`,
+    });
+    collectBranches(node.children, out);
+  }
+}
 
 export type RichTextHandle = {
   getMarkdown: () => string;
@@ -39,6 +61,13 @@ const RichText = forwardRef<
 >(function RichText({ initial, onChange }, ref) {
   const [, force] = useReducer((value: number) => value + 1, 0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkEditing, setLinkEditing] = useState(false);
+  const [linkQuery, setLinkQuery] = useState("");
+  const [linkTargets, setLinkTargets] = useState<LinkTarget[] | null>(null);
+  const [linkError, setLinkError] = useState("");
+  const linkLoad = useRef<"idle" | "loading" | "done">("idle");
 
   const editor = useEditor({
     extensions,
@@ -119,6 +148,63 @@ const RichText = forwardRef<
 
   const chain = () => editor?.chain().focus();
 
+  async function loadLinkTargets() {
+    linkLoad.current = "loading";
+    try {
+      const res = await fetch("/api/pages", { cache: "no-store" });
+      if (!res.ok) throw new Error("Request failed");
+      const data = (await res.json()) as {
+        tree?: PageTreeNode[];
+        pages?: { slug: string; title: string }[];
+      };
+      const branches: LinkTarget[] = [];
+      collectBranches(data.tree ?? [], branches);
+      const pages: LinkTarget[] = (data.pages ?? []).map((page) => ({
+        kind: "page",
+        label: page.title,
+        detail: page.slug,
+        href: `/p/${page.slug}`,
+      }));
+      branches.sort((a, b) => a.detail.localeCompare(b.detail));
+      pages.sort((a, b) => a.label.localeCompare(b.label));
+      setLinkTargets([...pages, ...branches]);
+      linkLoad.current = "done";
+    } catch {
+      linkLoad.current = "idle";
+      setLinkError("Could not load pages. You can still paste an address.");
+    }
+  }
+
+  function openLinkDialog() {
+    const previous = editor?.getAttributes("link").href as string | undefined;
+    setLinkUrl(typeof previous === "string" ? previous : "");
+    setLinkEditing(Boolean(previous));
+    setLinkQuery("");
+    setLinkError("");
+    setLinkOpen(true);
+    if (linkLoad.current === "idle") void loadLinkTargets();
+  }
+
+  function applyLink(href: string) {
+    const value = href.trim();
+    if (!value) {
+      chain()?.extendMarkRange("link").unsetLink().run();
+    } else {
+      chain()?.extendMarkRange("link").setLink({ href: value }).run();
+    }
+    setLinkOpen(false);
+  }
+
+  const linkSearch = linkQuery.trim().toLowerCase();
+  const linkMatches = (linkTargets ?? []).filter(
+    (target) =>
+      !linkSearch ||
+      target.label.toLowerCase().includes(linkSearch) ||
+      target.detail.toLowerCase().includes(linkSearch),
+  );
+  const linkPages = linkMatches.filter((target) => target.kind === "page");
+  const linkBranches = linkMatches.filter((target) => target.kind === "branch");
+
   return (
     <>
       <div className="toolbar">
@@ -170,16 +256,9 @@ const RichText = forwardRef<
           ),
         )}
         <span className="divider" />
-        {toolButton("Link", "Add link", Boolean(editor?.isActive("link")), () => {
-          const previous = editor?.getAttributes("link").href as string | undefined;
-          const url = window.prompt("Link URL", previous ?? "https://");
-          if (url === null) return;
-          if (!url.trim()) {
-            chain()?.unsetLink().run();
-            return;
-          }
-          chain()?.extendMarkRange("link").setLink({ href: url.trim() }).run();
-        })}
+        {toolButton("Link", "Add link", Boolean(editor?.isActive("link")), () =>
+          openLinkDialog(),
+        )}
         {toolButton("Image", "Upload image", false, () => fileInput.current?.click())}
         {toolButton("Table", "Insert table", false, () =>
           chain()?.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
@@ -203,6 +282,102 @@ const RichText = forwardRef<
       <div className="rich-text">
         <EditorContent editor={editor} />
       </div>
+      {linkOpen && (
+        <div className="modal-backdrop" onClick={() => setLinkOpen(false)}>
+          <div
+            className="modal link-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add link"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setLinkOpen(false);
+            }}
+          >
+            <h3>Add link</h3>
+            <div className="field">
+              <label htmlFor="link-url">Web address</label>
+              <input
+                id="link-url"
+                type="text"
+                autoFocus
+                value={linkUrl}
+                placeholder="https://example.com"
+                onChange={(event) => setLinkUrl(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    applyLink(linkUrl);
+                  }
+                }}
+              />
+            </div>
+
+            <div className="link-picker">
+              <label htmlFor="link-search">Or choose a page or branch</label>
+              <input
+                id="link-search"
+                type="text"
+                value={linkQuery}
+                placeholder="Search pages and branches"
+                onChange={(event) => setLinkQuery(event.target.value)}
+              />
+              {linkError && <p className="link-picker-note error-text">{linkError}</p>}
+              {!linkError && !linkTargets && (
+                <p className="link-picker-note">Loading…</p>
+              )}
+              {linkTargets && linkMatches.length === 0 && (
+                <p className="link-picker-note">Nothing matches that search.</p>
+              )}
+              {linkMatches.length > 0 && (
+                <div className="link-picker-list">
+                  {(
+                    [
+                      ["Pages", linkPages],
+                      ["Branches", linkBranches],
+                    ] as const
+                  ).map(([group, items]) =>
+                    items.length ? (
+                      <div className="link-picker-group" key={group}>
+                        <span className="link-picker-heading">{group}</span>
+                        {items.map((item) => (
+                          <button
+                            key={item.href}
+                            type="button"
+                            className="link-picker-item"
+                            onClick={() => applyLink(item.href)}
+                          >
+                            <span className="link-picker-label">{item.label}</span>
+                            <span className="link-picker-path">{item.detail}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : null,
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="modal-actions">
+              {linkEditing && (
+                <button type="button" className="btn" onClick={() => applyLink("")}>
+                  Remove link
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => setLinkOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => applyLink(linkUrl)}
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 });
