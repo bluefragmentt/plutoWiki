@@ -6,10 +6,23 @@ All notable changes to PlutoWiki are recorded here. The format follows
 Versions are `vMAJOR.MINOR`: a substantial feature or rework bumps the major
 version, and every five fixes bump the minor version.
 
-## [Unreleased]
+## [4.0.0] — 2026-12-05
+
+### Added
+
+- Usernames can be changed from **Your profile**, and through the admin API
+  (`PATCH /api/admin/users/{id}` with `username`). The login name, bylines and
+  profile links follow the change; taken names are rejected, and SSO accounts
+  keep the name their provider gives them.
+- API tokens now record the admin who created them by id, so pages created
+  through a token are attributed to that account.
 
 ### Changed
 
+- Pages are attributed by account id: frontmatter keeps `authorId` (a UUID)
+  beside the readable `author`, and bylines link to the id. Pages written
+  before this release are matched by name and store the id on their next save,
+  and a rename no longer detaches a person from their pages.
 - Settings is organised into three sections — Site, Access and Users — instead
   of seven separate panels. Site stacks branding, appearance and the home page;
   Access stacks reading, sign-ups and single sign-on; Users stacks accounts and

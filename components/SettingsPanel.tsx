@@ -612,15 +612,9 @@ export default function SettingsPanel({
                                   src={user.avatar}
                                   size={22}
                                 />
-                                {user.username ? (
-                                  <Link
-                                    href={`/u/${encodeURIComponent(user.username)}`}
-                                  >
-                                    {user.name}
-                                  </Link>
-                                ) : (
-                                  user.name
-                                )}
+                                <Link href={`/u/${encodeURIComponent(user.id)}`}>
+                                  {user.name}
+                                </Link>
                               </span>
                             </td>
                             <td>

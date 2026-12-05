@@ -13,6 +13,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
   const { id } = await params;
   const body = await readJson<{
+    username?: string;
     name?: string;
     email?: string | null;
     role?: string;
@@ -29,6 +30,8 @@ export async function PATCH(req: Request, { params }: Params) {
 
   try {
     const user = await updateUser(id, {
+      username:
+        typeof body.username === "string" ? body.username : undefined,
       name: typeof body.name === "string" ? body.name : undefined,
       email:
         body.email === undefined

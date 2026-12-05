@@ -92,11 +92,13 @@ export async function findUserByEmail(email: string): Promise<StoredUser | null>
  */
 export async function findUserByHandle(handle: string): Promise<StoredUser | null> {
   const users = await readUsers();
-  const needle = handle.trim().toLowerCase();
+  const needle = handle.trim();
   if (!needle) return null;
+  const lower = needle.toLowerCase();
   return (
-    users.find((user) => (user.username ?? "").toLowerCase() === needle) ??
-    users.find((user) => user.name.toLowerCase() === needle) ??
+    users.find((user) => user.id === needle) ??
+    users.find((user) => (user.username ?? "").toLowerCase() === lower) ??
+    users.find((user) => user.name.toLowerCase() === lower) ??
     null
   );
 }
@@ -118,8 +120,8 @@ export async function createCredentialsUser(
 ): Promise<StoredUser> {
   const users = await readUsers();
   const username = input.username.trim();
-  if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username)) {
-    throw new Error("Username must be 3-32 characters (letters, numbers, . _ -)");
+  if (!USERNAME_RE.test(username)) {
+    throw new Error(USERNAME_RULE);
   }
   if (typeof input.password !== "string" || input.password.length < 8) {
     throw new Error("Password must be at least 8 characters");
@@ -223,6 +225,7 @@ export async function updateUserRole(id: string, role: UserRole): Promise<void> 
 }
 
 export type UpdateUserInput = {
+  username?: string;
   name?: string;
   avatar?: string | null;
   email?: string | null;
@@ -234,6 +237,8 @@ export type UpdateUserInput = {
 const AVATAR_RE = /^\/media\/avatars\/[A-Za-z0-9._-]+$/;
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
+const USERNAME_RULE = "Username must be 3-32 characters (letters, numbers, . _ -)";
 
 /** Change a name, email, role or password. Returns the safe account. */
 export async function updateUser(
@@ -248,6 +253,25 @@ export async function updateUser(
     const name = String(input.name).trim().slice(0, 80);
     if (!name) throw new Error("A name is required");
     user.name = name;
+  }
+  if (input.username !== undefined) {
+    const username = String(input.username).trim();
+    if (!USERNAME_RE.test(username)) {
+      throw new Error(USERNAME_RULE);
+    }
+    if (user.provider !== "credentials") {
+      throw new Error("SSO accounts take their username from the provider");
+    }
+    if (
+      users.some(
+        (entry) =>
+          entry.id !== id &&
+          (entry.username ?? "").toLowerCase() === username.toLowerCase(),
+      )
+    ) {
+      throw new Error("That username is already taken");
+    }
+    user.username = username;
   }
   if (input.avatar !== undefined) {
     const avatar = input.avatar === null ? "" : String(input.avatar).trim();

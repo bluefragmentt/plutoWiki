@@ -1,5 +1,6 @@
 import { json } from "./api";
 import { verifyApiToken } from "./api-tokens";
+import { findUserByHandle, findUserById } from "./users";
 import type { ApiToken } from "./types";
 
 export type ApiAuth =
@@ -46,4 +47,19 @@ export async function apiAuth(req: Request): Promise<ApiAuth> {
 /** Who to credit in page history for a change made through the API. */
 export function apiActor(token: ApiToken): string {
   return `API: ${token.name}`;
+}
+
+/**
+ * The account behind an API token, used for page authorship. Tokens made
+ * before ids were stored fall back to the recorded username.
+ */
+export async function apiAuthor(
+  token: ApiToken,
+): Promise<{ id: string; name: string } | null> {
+  const user = token.createdById
+    ? await findUserById(token.createdById)
+    : token.createdBy
+      ? await findUserByHandle(token.createdBy)
+      : null;
+  return user ? { id: user.id, name: user.name } : null;
 }

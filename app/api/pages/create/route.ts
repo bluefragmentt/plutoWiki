@@ -30,7 +30,10 @@ export async function POST(req: Request) {
         parent: body.parent,
         content: typeof body.content === "string" ? body.content : "",
       },
-      user.username ?? user.name,
+      {
+        actor: user.username ?? user.name,
+        author: { id: user.id, name: user.name },
+      },
     );
     return json({ ok: true, slug: page.slug, page });
   } catch (error) {

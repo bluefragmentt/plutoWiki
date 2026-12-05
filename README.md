@@ -70,10 +70,11 @@ optional single sign-on.
 - **Wiki links** — `[[Page title]]` links between pages, “Linked from”
   backlinks, and links to pages that do not exist yet open the editor and
   create them.
-- **Profiles** — every account has a photo and a profile page at
-  `/u/<username>` listing the pages they created. Page authors appear under the
-  title and link to their profile; **Your profile** in the user menu changes
-  your photo and display name.
+- **Profiles** — every account has a photo and a profile page listing the
+  pages they created. Page authors appear under the title and link to their
+  profile; **Your profile** in the user menu changes your photo, display name
+  and username. Pages are attributed to the account's UUID, so a rename keeps
+  every page with its author.
 - **Recent changes** — `/recent` lists the 100 most recently updated pages.
 - **Search** — filters titles and page contents as you type.
 
@@ -165,7 +166,8 @@ Pages use standard frontmatter:
 ```yaml
 ---
 title: Creating pages
-author: jack
+author: Jack
+authorId: 5f0c2a3e-8f5a-4c2b-9d33-2f6a1f7c9b0e
 pinned: false
 tags: [guides, editing]
 created: 2026-01-01T09:00:00.000Z
@@ -174,9 +176,10 @@ updated: 2026-01-02T11:30:00.000Z
 ```
 
 `pinned: true` puts a page at the top of the sidebar as the home page. Only one
-page is pinned at a time. `author` is the username of the account that created
-the page: it is filled in on save, shown under the title and listed on that
-person's profile.
+page is pinned at a time. `author` is the display name of the account that
+created the page and `authorId` its UUID. The id is what pages are attributed
+by, so renaming an account does not detach its pages. Pages written before ids
+were recorded are matched by name and store the id on their next save.
 
 ## Configuration
 

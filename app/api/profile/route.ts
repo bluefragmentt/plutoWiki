@@ -18,7 +18,11 @@ export async function PUT(req: Request) {
   const user = await getSessionUser();
   if (!user) return unauthorized();
 
-  const body = await readJson<{ name?: string; avatar?: string }>(req);
+  const body = await readJson<{
+    name?: string;
+    username?: string;
+    avatar?: string;
+  }>(req);
   if (!body) return badRequest("Expected a JSON body");
 
   const stored = await findUserById(user.id);
@@ -33,6 +37,7 @@ export async function PUT(req: Request) {
 
   try {
     const updated = await updateUser(user.id, {
+      username: body.username,
       name: body.name,
       avatar: body.avatar,
     });

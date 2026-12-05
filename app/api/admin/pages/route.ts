@@ -1,5 +1,5 @@
 import { badRequest, json, readJson } from "@/lib/api";
-import { apiActor, apiAuth } from "@/lib/admin-api";
+import { apiActor, apiAuth, apiAuthor } from "@/lib/admin-api";
 import {
   createPage,
   getHomePage,
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
         slug: typeof body.slug === "string" ? body.slug : undefined,
         content: typeof body.content === "string" ? body.content : "",
       },
-      apiActor(auth.token),
+      { actor: apiActor(auth.token), author: await apiAuthor(auth.token) },
     );
     return json({ ok: true, page }, 201);
   } catch (error) {

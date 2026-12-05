@@ -16,6 +16,7 @@ import {
 import { getSettings, saveSettings } from "./config";
 import { recordChange } from "./history";
 import { moveToTrash } from "./trash";
+import { findUserByHandle } from "./users";
 import { pageLinksTo, wikiIndex } from "./wiki-links";
 import type { Page, PageMeta, PageTreeNode } from "./types";
 
@@ -102,6 +103,10 @@ async function readPageFile(slug: string): Promise<Page> {
     author:
       typeof data.author === "string" && data.author.trim()
         ? data.author.trim()
+        : null,
+    authorId:
+      typeof data.authorId === "string" && data.authorId.trim()
+        ? data.authorId.trim()
         : null,
     tags: normalizeTags(data.tags),
     created: toIso(data.created, stat.birthtime.toISOString()),
@@ -308,6 +313,7 @@ export async function listPages(): Promise<PageMeta[]> {
         updated: page.updated,
         size: page.size,
         author: page.author,
+        authorId: page.authorId,
       });
     } catch {
       // Skip unreadable files rather than breaking the whole sidebar.
@@ -357,6 +363,7 @@ export async function getTree(): Promise<PageTreeNode[]> {
         updated: page.updated,
         size: page.size,
         author: page.author,
+        authorId: page.authorId,
       });
     } catch {
       // ignore unreadable pages
@@ -435,7 +442,12 @@ export async function savePage(
     pinned?: boolean;
     tags?: string[] | string;
   },
-  options: { actor?: string | null; message?: string } = {},
+  options: {
+    actor?: string | null;
+    /** The signed-in account, used to record who wrote the page. */
+    author?: { id: string; name: string } | null;
+    message?: string;
+  } = {},
 ): Promise<Page> {
   const existing = await getPage(slug);
   if (!existing) throw new Error("Page not found");
@@ -447,8 +459,23 @@ export async function savePage(
       : existing.title;
   data.updated = now;
   data.created = existing.created || now;
-  if (typeof data.author !== "string" || !data.author.trim()) {
-    if (options.actor) data.author = options.actor;
+  const knownAuthorId =
+    typeof data.authorId === "string" ? data.authorId.trim() : "";
+  if (!knownAuthorId) {
+    // Older pages store a username or display name instead of an id.
+    const legacy =
+      typeof data.author === "string" ? data.author.trim() : "";
+    const owner = legacy ? await findUserByHandle(legacy) : null;
+    if (owner) {
+      data.authorId = owner.id;
+      data.author = owner.name;
+    } else if (options.author) {
+      data.authorId = options.author.id;
+      data.author = options.author.name;
+    }
+  } else if (options.author?.id === knownAuthorId) {
+    // Keep the readable name in frontmatter current after a rename.
+    data.author = options.author.name;
   }
   if (input.pinned !== undefined) data.pinned = Boolean(input.pinned);
   if (input.tags !== undefined) data.tags = normalizeTags(input.tags);
@@ -492,7 +519,10 @@ export async function createPage(
     /** Create at this exact slug instead of deriving one from the title. */
     slug?: string;
   },
-  actor?: string | null,
+  options: {
+    actor?: string | null;
+    author?: { id: string; name: string } | null;
+  } = {},
 ): Promise<Page> {
   await ensureSeeded();
   const parent = normalizeSlug(input.parent ?? "");
@@ -516,7 +546,9 @@ export async function createPage(
   });
   await writePageFile(slug, input.content ?? "", {
     title,
-    ...(actor ? { author: actor } : {}),
+    ...(options.author
+      ? { author: options.author.name, authorId: options.author.id }
+      : {}),
     pinned: false,
     tags: [],
     created: now,
@@ -524,7 +556,11 @@ export async function createPage(
   });
   clearCaches();
   const page = await readPageFile(slug);
-  await recordChange(`Create ${slug}`, actor, [`${slug}.md`]);
+  await recordChange(
+    `Create ${slug}`,
+    options.actor ?? options.author?.name,
+    [`${slug}.md`],
+  );
   return page;
 }
 

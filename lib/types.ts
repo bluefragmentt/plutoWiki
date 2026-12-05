@@ -57,8 +57,10 @@ export type PageMeta = {
   slug: string;
   title: string;
   pinned: boolean;
-  /** Username (or name) of the person who created the page. */
+  /** Display name of the page's creator, kept for readability in frontmatter. */
   author: string | null;
+  /** UUID of the creator: the identity that survives a username change. */
+  authorId: string | null;
   tags: string[];
   created: string;
   updated: string;
@@ -108,6 +110,8 @@ export type SafeUser = Omit<StoredUser, "passwordHash">;
 export type ApiToken = {
   id: string;
   name: string;
+  /** UUID of the admin who created it, resolved for page authorship. */
+  createdById?: string | null;
   /** A recognisable fragment, e.g. `pluto_AbCdEf…9xYz`. */
   prefix: string;
   createdAt: string;

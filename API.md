@@ -107,7 +107,8 @@ A page object looks like this, in list, read and write responses:
   "slug": "ops/deploy",
   "title": "Deploying",
   "pinned": false,
-  "author": "jack",
+  "author": "Jack",
+  "authorId": "5f0c2a3e-8f5a-4c2b-9d33-2f6a1f7c9b0e",
   "tags": ["ops"],
   "created": "2026-01-01T09:00:00.000Z",
   "updated": "2026-01-02T11:30:00.000Z",
@@ -116,6 +117,11 @@ A page object looks like this, in list, read and write responses:
   "frontmatter": { "title": "Deploying", "pinned": false }
 }
 ```
+
+`author` is a readable display name and `authorId` is the UUID of the account
+that created the page; the id is what pages are attributed by, so it survives a
+username change. Pages written before ids were recorded match by name and gain
+an `authorId` on their next save.
 
 `pageHistory`, `search` and `trash` responses use their own small shapes,
 documented below.
@@ -304,8 +310,11 @@ are never returned.
 
 `201` `{"ok":true,"user":{…}}`. Usernames are case-insensitive and unique.
 
-**Update** — `PATCH /api/admin/users/{id}` with any of `name`, `email`, `role`,
-`password`. Omitted fields are kept. Setting `email` to `null` clears it.
+**Update** — `PATCH /api/admin/users/{id}` with any of `username`, `name`,
+`email`, `role`, `password`. Omitted fields are kept. Setting `email` to `null`
+clears it. A username must be 3–32 characters (letters, numbers, `.`, `_`, `-`)
+and not already taken; SSO accounts take theirs from the provider and cannot be
+renamed here. Renaming never changes a user's `id`.
 Changing the password for an SSO account fails with `400`, since those accounts
 have no password.
 

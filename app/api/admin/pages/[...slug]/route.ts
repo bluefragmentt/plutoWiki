@@ -4,7 +4,7 @@ import {
   notFound,
   readJson,
 } from "@/lib/api";
-import { apiActor, apiAuth } from "@/lib/admin-api";
+import { apiActor, apiAuth, apiAuthor } from "@/lib/admin-api";
 import { deletePath, getPage, savePage } from "@/lib/pages";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +52,11 @@ export async function PUT(req: Request, { params }: Params) {
         pinned: typeof body.pinned === "boolean" ? body.pinned : undefined,
         tags: body.tags,
       },
-      { actor: apiActor(auth.token), message: `Edit ${target} via API` },
+      {
+        actor: apiActor(auth.token),
+        author: await apiAuthor(auth.token),
+        message: `Edit ${target} via API`,
+      },
     );
     return json({ ok: true, page });
   } catch (error) {

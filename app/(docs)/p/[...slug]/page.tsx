@@ -6,7 +6,7 @@ import RecentsTracker from "@/components/RecentsTracker";
 import { getSessionUser } from "@/lib/auth";
 import { getSettings } from "@/lib/config";
 import { getBacklinks, getPage, listPages } from "@/lib/pages";
-import { findUserByHandle } from "@/lib/users";
+import { findUserByHandle, findUserById } from "@/lib/users";
 import { EditIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +46,11 @@ export default async function PageRoute({
 
   const [backlinks, authorUser] = await Promise.all([
     getBacklinks(page.slug, pages),
-    page.author ? findUserByHandle(page.author) : Promise.resolve(null),
+    page.authorId
+      ? findUserById(page.authorId)
+      : page.author
+        ? findUserByHandle(page.author)
+        : Promise.resolve(null),
   ]);
 
   const segments = page.slug.split("/");
@@ -86,12 +90,12 @@ export default async function PageRoute({
             />
             <span>
               by{" "}
-              {authorUser?.username ? (
-                <Link href={`/u/${encodeURIComponent(authorUser.username)}`}>
+              {authorUser ? (
+                <Link href={`/u/${encodeURIComponent(authorUser.id)}`}>
                   {authorUser.name}
                 </Link>
               ) : (
-                authorUser?.name ?? page.author
+                page.author
               )}
             </span>
           </div>

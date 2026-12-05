@@ -35,7 +35,13 @@ export default async function ProfilePage({ params }: Params) {
       .map((value) => value.toLowerCase()),
   );
   const authored = pages
-    .filter((page) => page.author && handles.has(page.author.toLowerCase()))
+    .filter(
+      (page) =>
+        page.authorId === person.id ||
+        (!page.authorId &&
+          page.author &&
+          handles.has(page.author.toLowerCase())),
+    )
     .sort((a, b) => b.updated.localeCompare(a.updated));
 
   const profileHandle =

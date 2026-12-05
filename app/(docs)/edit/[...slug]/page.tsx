@@ -26,7 +26,10 @@ export default async function EditPage({
   if (!page && isNew === "1") {
     page = await createPage(
       { slug: pageSlug, title: titleFromSlug(pageSlug) },
-      user.username ?? user.name,
+      {
+        actor: user.username ?? user.name,
+        author: { id: user.id, name: user.name },
+      },
     );
     redirect(`/edit/${page.slug}`);
   }

@@ -52,6 +52,7 @@ function sanitizeToken(value: unknown): StoredToken | null {
         ? token.createdAt
         : new Date().toISOString(),
     createdBy: person(token.createdBy),
+    createdById: person(token.createdById),
     lastUsedAt:
       typeof token.lastUsedAt === "string" ? token.lastUsedAt : null,
   };
@@ -100,6 +101,7 @@ export async function listApiTokens(): Promise<ApiToken[]> {
 export async function createApiToken(input: {
   name: string;
   createdBy?: string | null;
+  createdById?: string | null;
 }): Promise<{ token: string; apiToken: ApiToken }> {
   const tokens = await readTokens();
   if (tokens.length >= MAX_TOKENS) {
@@ -118,6 +120,7 @@ export async function createApiToken(input: {
     hash: hashApiToken(token),
     createdAt: new Date().toISOString(),
     createdBy: person(input.createdBy),
+    createdById: person(input.createdById),
     lastUsedAt: null,
   };
   await writeTokens([...tokens, entry]);

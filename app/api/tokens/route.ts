@@ -40,6 +40,7 @@ export async function POST(req: Request) {
     const { token, apiToken } = await createApiToken({
       name: body.name,
       createdBy: admin.username ?? admin.name,
+      createdById: admin.id,
     });
     return json({ ok: true, token, apiToken });
   } catch (error) {

@@ -58,7 +58,10 @@ export async function PUT(req: Request, { params }: Params) {
         pinned: typeof body.pinned === "boolean" ? body.pinned : undefined,
         tags: body.tags,
       },
-      { actor: user.username ?? user.name },
+      {
+        actor: user.username ?? user.name,
+        author: { id: user.id, name: user.name },
+      },
     );
     return json({ ok: true, page });
   } catch (error) {

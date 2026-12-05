@@ -1,5 +1,5 @@
 import { badRequest, json, notFound, readJson } from "@/lib/api";
-import { apiActor, apiAuth } from "@/lib/admin-api";
+import { apiActor, apiAuth, apiAuthor } from "@/lib/admin-api";
 import { fileAtCommit, pageHistory } from "@/lib/history";
 import { getPage, savePage } from "@/lib/pages";
 
@@ -38,6 +38,7 @@ export async function POST(req: Request, { params }: Params) {
       { content },
       {
         actor: apiActor(auth.token),
+        author: await apiAuthor(auth.token),
         message: `Restore ${target} to ${body.sha.slice(0, 7)}`,
       },
     );

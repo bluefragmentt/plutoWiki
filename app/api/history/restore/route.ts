@@ -37,6 +37,7 @@ export async function POST(req: Request) {
       { content },
       {
         actor: user.username ?? user.name,
+        author: { id: user.id, name: user.name },
         message: `Restore ${slug} to ${body.sha.slice(0, 7)}`,
       },
     );

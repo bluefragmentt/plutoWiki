@@ -6,9 +6,16 @@ import { useRouter } from "next/navigation";
 import type { SessionUser } from "@/lib/types";
 import Avatar from "./Avatar";
 
-export default function ProfileEditor({ user }: { user: SessionUser }) {
+export default function ProfileEditor({
+  user,
+  provider,
+}: {
+  user: SessionUser;
+  provider: "credentials" | "oidc";
+}) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [username, setUsername] = useState(user.username ?? "");
   const [name, setName] = useState(user.name);
   const [avatar, setAvatar] = useState(user.avatar);
   const [uploading, setUploading] = useState(false);
@@ -49,7 +56,11 @@ export default function ProfileEditor({ user }: { user: SessionUser }) {
       const res = await fetch("/api/profile", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, avatar }),
+        body: JSON.stringify({
+          name,
+          avatar,
+          ...(provider === "credentials" ? { username } : {}),
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
@@ -120,9 +131,33 @@ export default function ProfileEditor({ user }: { user: SessionUser }) {
         />
       </div>
 
+      {provider === "credentials" ? (
+        <div className="field">
+          <label htmlFor="profile-username">Username</label>
+          <input
+            id="profile-username"
+            type="text"
+            maxLength={32}
+            value={username}
+            onChange={(event) => {
+              setUsername(event.target.value);
+              setSaved(false);
+            }}
+          />
+          <p className="profile-hint">
+            You sign in with this. Three to 32 letters, numbers, dots, dashes or
+            underscores. Pages keep their author after a rename.
+          </p>
+        </div>
+      ) : (
+        <p className="profile-account">
+          Your username comes from your identity provider.
+        </p>
+      )}
+
       <p className="profile-account">
-        {user.username ? `@${user.username}` : user.email ?? "Signed in"}
-        {user.role === "admin" ? " · admin" : ""}
+        {user.role === "admin" ? "Administrator" : "Member"}
+        {user.email ? ` · ${user.email}` : ""}
       </p>
 
       {problem && <p className="error-text">{problem}</p>}
@@ -141,11 +176,9 @@ export default function ProfileEditor({ user }: { user: SessionUser }) {
 
       <p className="profile-hint">
         Your photo and name appear on the pages you create.{" "}
-        {user.username && (
-          <Link href={`/u/${encodeURIComponent(user.username)}`}>
-            View your public profile
-          </Link>
-        )}
+        <Link href={`/u/${encodeURIComponent(username || user.id)}`}>
+          View your public profile
+        </Link>
       </p>
     </div>
   );
