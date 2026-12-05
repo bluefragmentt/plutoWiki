@@ -6,6 +6,15 @@ All notable changes to PlutoWiki are recorded here. The format follows
 Versions are `vMAJOR.MINOR`: a substantial feature or rework bumps the major
 version, and every five fixes bump the minor version.
 
+## [Unreleased]
+
+### Changed
+
+- Settings is organised into three sections — Site, Access and Users — instead
+  of seven separate panels. Site stacks branding, appearance and the home page;
+  Access stacks reading, sign-ups and single sign-on; Users stacks accounts and
+  the API tokens.
+
 ## [3.0.0] — 2026-12-05
 
 ### Added

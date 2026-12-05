@@ -7,14 +7,7 @@ import { useRouter } from "next/navigation";
 import type { ApiToken, SafeUser, Settings } from "@/lib/types";
 import Avatar from "./Avatar";
 import { ColorField, ImageField } from "./FormFields";
-import {
-  HomeIcon,
-  ImageIcon,
-  KeyIcon,
-  PaletteIcon,
-  ShieldIcon,
-  UsersIcon,
-} from "./icons";
+import { ImageIcon, ShieldIcon, UsersIcon } from "./icons";
 
 type SectionId =
   | "branding"
@@ -25,71 +18,43 @@ type SectionId =
   | "users"
   | "api";
 
+type CategoryId = "site" | "access" | "users";
+
 function shortDate(value: string | null): string {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toISOString().slice(0, 10);
 }
 
-const SECTIONS: {
-  id: SectionId;
+const CATEGORIES: {
+  id: CategoryId;
   label: string;
   description: string;
-  group: string;
   Icon: ComponentType<{ size?: number }>;
+  sections: SectionId[];
 }[] = [
   {
-    id: "branding",
-    label: "Branding",
-    description: "Site name, header, icon and logo",
-    group: "Site",
+    id: "site",
+    label: "Site",
+    description: "Branding, colours and the home page",
     Icon: ImageIcon,
-  },
-  {
-    id: "appearance",
-    label: "Appearance",
-    description: "Colours, links and the login background",
-    group: "Site",
-    Icon: PaletteIcon,
-  },
-  {
-    id: "home",
-    label: "Home page",
-    description: "Where the wiki opens",
-    group: "Site",
-    Icon: HomeIcon,
+    sections: ["branding", "appearance", "home"],
   },
   {
     id: "access",
     label: "Access",
-    description: "Public reading and sign-ups",
-    group: "Access",
+    description: "Public reading, sign-ups and single sign-on",
     Icon: ShieldIcon,
-  },
-  {
-    id: "sso",
-    label: "Single sign-on",
-    description: "Connect a generic OIDC provider",
-    group: "Access",
-    Icon: KeyIcon,
+    sections: ["access", "sso"],
   },
   {
     id: "users",
     label: "Users",
-    description: "Accounts and their roles",
-    group: "People",
+    description: "Accounts, roles and API tokens",
     Icon: UsersIcon,
-  },
-  {
-    id: "api",
-    label: "API tokens",
-    description: "Let scripts and agents make changes",
-    group: "People",
-    Icon: KeyIcon,
+    sections: ["users", "api"],
   },
 ];
-
-const GROUPS = ["Site", "Access", "People"];
 
 export default function SettingsPanel({
   initial,
@@ -110,7 +75,7 @@ export default function SettingsPanel({
 }) {
   const router = useRouter();
   const [form, setForm] = useState<Settings>(initial);
-  const [section, setSection] = useState<SectionId | null>(null);
+  const [category, setCategory] = useState<CategoryId | null>(null);
   const [users, setUsers] = useState<SafeUser[]>(initialUsers);
   const [hasSecret, setHasSecret] = useState(initialHasSecret);
   const [saving, setSaving] = useState(false);
@@ -244,7 +209,8 @@ export default function SettingsPanel({
     setTokens((previous) => previous.filter((token) => token.id !== id));
   }
 
-  const active = SECTIONS.find((entry) => entry.id === section);
+  const active = CATEGORIES.find((entry) => entry.id === category);
+  const visible = active?.sections ?? [];
 
   return (
     <div className="settings-page">
@@ -268,7 +234,7 @@ export default function SettingsPanel({
 
       <div className="settings-body">
         <div className="settings-inner">
-          {section === null ? (
+          {category === null ? (
             <>
               <div className="settings-hero">
                 <h2>Make it yours</h2>
@@ -290,31 +256,24 @@ export default function SettingsPanel({
                 </div>
               </div>
 
-              {GROUPS.map((group) => (
-                <section className="settings-group" key={group}>
-                  <h3 className="settings-group-title">{group}</h3>
-                  <div className="settings-tiles">
-                    {SECTIONS.filter((entry) => entry.group === group).map(
-                      ({ id, label, description, Icon }) => (
-                        <button
-                          key={id}
-                          type="button"
-                          className="settings-tile"
-                          onClick={() => setSection(id)}
-                        >
-                          <span className="tile-icon">
-                            <Icon size={17} />
-                          </span>
-                          <span className="tile-body">
-                            <span className="tile-name">{label}</span>
-                            <span className="tile-desc">{description}</span>
-                          </span>
-                        </button>
-                      ),
-                    )}
-                  </div>
-                </section>
-              ))}
+              <div className="settings-tiles">
+                {CATEGORIES.map(({ id, label, description, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="settings-tile"
+                    onClick={() => setCategory(id)}
+                  >
+                    <span className="tile-icon">
+                      <Icon size={17} />
+                    </span>
+                    <span className="tile-body">
+                      <span className="tile-name">{label}</span>
+                      <span className="tile-desc">{description}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
             </>
           ) : (
             <>
@@ -322,7 +281,7 @@ export default function SettingsPanel({
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => setSection(null)}
+                  onClick={() => setCategory(null)}
                   aria-label="All settings"
                 >
                   ←
@@ -331,8 +290,9 @@ export default function SettingsPanel({
               </div>
 
               <div className="settings-section">
-                {section === "branding" && (
+                {visible.includes("branding") && (
                   <div className="settings-card">
+                    <h3 className="settings-card-title">Branding</h3>
                     <div className="field">
                       <label htmlFor="site-name">Site name</label>
                       <input
@@ -396,8 +356,9 @@ export default function SettingsPanel({
                   </div>
                 )}
 
-                {section === "appearance" && (
+                {visible.includes("appearance") && (
                   <div className="settings-card">
+                    <h3 className="settings-card-title">Appearance</h3>
                     <div className="settings-grid">
                       <ColorField
                         label="Sidebar background"
@@ -475,8 +436,9 @@ export default function SettingsPanel({
                   </div>
                 )}
 
-                {section === "home" && (
+                {visible.includes("home") && (
                   <div className="settings-card">
+                    <h3 className="settings-card-title">Home page</h3>
                     <div className="field">
                       <label htmlFor="home-page">Home page</label>
                       <select
@@ -501,8 +463,9 @@ export default function SettingsPanel({
                   </div>
                 )}
 
-                {section === "access" && (
+                {visible.includes("access") && (
                   <div className="settings-card">
+                    <h3 className="settings-card-title">Access</h3>
                     <label className="checkbox-row">
                       <input
                         type="checkbox"
@@ -536,8 +499,9 @@ export default function SettingsPanel({
                   </div>
                 )}
 
-                {section === "sso" && (
+                {visible.includes("sso") && (
                   <div className="settings-card">
+                    <h3 className="settings-card-title">Single sign-on</h3>
                     <label className="checkbox-row">
                       <input
                         type="checkbox"
@@ -626,8 +590,9 @@ export default function SettingsPanel({
                   </div>
                 )}
 
-                {section === "users" && (
+                {visible.includes("users") && (
                   <div className="settings-card">
+                    <h3 className="settings-card-title">Users</h3>
                     <table className="users-table">
                       <thead>
                         <tr>
@@ -698,8 +663,9 @@ export default function SettingsPanel({
                   </div>
                 )}
 
-                {section === "api" && (
+                {visible.includes("api") && (
                   <div className="settings-card">
+                    <h3 className="settings-card-title">API tokens</h3>
                     <p>
                       API tokens let scripts and agents change pages, branches,
                       accounts and settings through <code>/api/admin</code>. A
