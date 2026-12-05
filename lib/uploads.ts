@@ -102,7 +102,8 @@ export async function saveImageUpload(
       .replace(/[^a-z0-9-_]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 60) || "image";
-  const folder = kind === "branding" ? "branding" : "pages";
+  const folder =
+    kind === "branding" ? "branding" : kind === "avatar" ? "avatars" : "pages";
   const name = `${Date.now()}-${base}.${ext}`;
   const bytes = new Uint8Array(await file.arrayBuffer());
   return saveUpload(`${folder}/${name}`, bytes);

@@ -70,6 +70,10 @@ optional single sign-on.
 - **Wiki links** — `[[Page title]]` links between pages, “Linked from”
   backlinks, and links to pages that do not exist yet open the editor and
   create them.
+- **Profiles** — every account has a photo and a profile page at
+  `/u/<username>` listing the pages they created. Page authors appear under the
+  title and link to their profile; **Your profile** in the user menu changes
+  your photo and display name.
 - **Recent changes** — `/recent` lists the 100 most recently updated pages.
 - **Search** — filters titles and page contents as you type.
 
@@ -143,6 +147,7 @@ Everything the wiki owns is under `/var/lib/plutowiki`:
 │   └── .git/         # page history, one commit per change
 ├── trash/            # deleted pages and folders, restorable
 ├── uploads/
+│   ├── avatars/      # profile photos
 │   ├── branding/     # header, icon, logo, login background
 │   └── pages/        # images uploaded from the editor
 ├── config/
@@ -160,6 +165,7 @@ Pages use standard frontmatter:
 ```yaml
 ---
 title: Creating pages
+author: jack
 pinned: false
 tags: [guides, editing]
 created: 2026-01-01T09:00:00.000Z
@@ -168,7 +174,9 @@ updated: 2026-01-02T11:30:00.000Z
 ```
 
 `pinned: true` puts a page at the top of the sidebar as the home page. Only one
-page is pinned at a time.
+page is pinned at a time. `author` is the username of the account that created
+the page: it is filled in on save, shown under the title and listed on that
+person's profile.
 
 ## Configuration
 

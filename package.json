@@ -1,6 +1,6 @@
 {
   "name": "pluto-wiki",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
   "license": "MIT",
   "description": "Self-hosted markdown documentation wiki with flat-file storage",

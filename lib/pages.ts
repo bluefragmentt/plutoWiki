@@ -99,6 +99,10 @@ async function readPageFile(slug: string): Promise<Page> {
         ? data.title.trim()
         : titleFromSlug(normalized),
     pinned: data.pinned === true,
+    author:
+      typeof data.author === "string" && data.author.trim()
+        ? data.author.trim()
+        : null,
     tags: normalizeTags(data.tags),
     created: toIso(data.created, stat.birthtime.toISOString()),
     updated: toIso(data.updated, fallbackDate),
@@ -303,6 +307,7 @@ export async function listPages(): Promise<PageMeta[]> {
         created: page.created,
         updated: page.updated,
         size: page.size,
+        author: page.author,
       });
     } catch {
       // Skip unreadable files rather than breaking the whole sidebar.
@@ -351,6 +356,7 @@ export async function getTree(): Promise<PageTreeNode[]> {
         created: page.created,
         updated: page.updated,
         size: page.size,
+        author: page.author,
       });
     } catch {
       // ignore unreadable pages
@@ -441,6 +447,9 @@ export async function savePage(
       : existing.title;
   data.updated = now;
   data.created = existing.created || now;
+  if (typeof data.author !== "string" || !data.author.trim()) {
+    if (options.actor) data.author = options.actor;
+  }
   if (input.pinned !== undefined) data.pinned = Boolean(input.pinned);
   if (input.tags !== undefined) data.tags = normalizeTags(input.tags);
   await writePageFile(slug, input.content ?? "", data);
@@ -507,6 +516,7 @@ export async function createPage(
   });
   await writePageFile(slug, input.content ?? "", {
     title,
+    ...(actor ? { author: actor } : {}),
     pinned: false,
     tags: [],
     created: now,

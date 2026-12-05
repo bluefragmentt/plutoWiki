@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Avatar from "@/components/Avatar";
 import Markdown from "@/components/Markdown";
 import RecentsTracker from "@/components/RecentsTracker";
 import { getSessionUser } from "@/lib/auth";
 import { getSettings } from "@/lib/config";
 import { getBacklinks, getPage, listPages } from "@/lib/pages";
+import { findUserByHandle } from "@/lib/users";
 import { EditIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +44,10 @@ export default async function PageRoute({
   if (!page) notFound();
   if (!user && !settings.access.publicAccess) notFound();
 
-  const backlinks = await getBacklinks(page.slug, pages);
+  const [backlinks, authorUser] = await Promise.all([
+    getBacklinks(page.slug, pages),
+    page.author ? findUserByHandle(page.author) : Promise.resolve(null),
+  ]);
 
   const segments = page.slug.split("/");
   const updated = new Date(page.updated);
@@ -72,6 +77,25 @@ export default async function PageRoute({
             </Link>
           )}
         </div>
+        {page.author && (
+          <div className="page-byline">
+            <Avatar
+              name={authorUser?.name ?? page.author}
+              src={authorUser?.avatar}
+              size={20}
+            />
+            <span>
+              by{" "}
+              {authorUser?.username ? (
+                <Link href={`/u/${encodeURIComponent(authorUser.username)}`}>
+                  {authorUser.name}
+                </Link>
+              ) : (
+                authorUser?.name ?? page.author
+              )}
+            </span>
+          </div>
+        )}
         <div className="page-meta">
           <span>Updated {updatedLabel}</span>
           {user && (

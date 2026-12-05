@@ -57,6 +57,8 @@ export type PageMeta = {
   slug: string;
   title: string;
   pinned: boolean;
+  /** Username (or name) of the person who created the page. */
+  author: string | null;
   tags: string[];
   created: string;
   updated: string;
@@ -90,6 +92,8 @@ export type StoredUser = {
   id: string;
   username: string | null;
   name: string;
+  /** `/media/avatars/...` URL, or "" for the initial fallback. */
+  avatar: string;
   email: string | null;
   passwordHash: string | null;
   role: UserRole;
@@ -114,6 +118,7 @@ export type ApiToken = {
 export type SessionUser = {
   id: string;
   name: string;
+  avatar: string;
   email: string | null;
   username: string | null;
   role: UserRole;

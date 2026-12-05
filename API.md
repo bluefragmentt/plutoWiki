@@ -107,6 +107,7 @@ A page object looks like this, in list, read and write responses:
   "slug": "ops/deploy",
   "title": "Deploying",
   "pinned": false,
+  "author": "jack",
   "tags": ["ops"],
   "created": "2026-01-01T09:00:00.000Z",
   "updated": "2026-01-02T11:30:00.000Z",
@@ -269,7 +270,7 @@ within its branch (`ops/runbook` → `ops/on-call`).
 ### Uploads
 
 **Upload** — `POST /api/admin/uploads`, multipart with a `file` part and an
-optional `kind` (`page`, the default, or `branding`) → `201`
+optional `kind` (`page`, the default, `branding` or `avatar`) → `201`
 `{"ok":true,"url":"/media/pages/1735900000000-screenshot.png"}`.
 Only images up to 8 MB are accepted. Reference the returned URL from Markdown
 as `/media/pages/…`.
@@ -287,8 +288,9 @@ deleted image stays referenced (broken) wherever it was used.
 ### Users
 
 **List** — `GET /api/admin/users` → `{"users":[…]}` with safe fields only:
-`id`, `username`, `name`, `email`, `role`, `provider`, `createdAt`,
-`lastLoginAt`. Password hashes are never returned.
+`id`, `username`, `name`, `avatar`, `email`, `role`, `provider`, `createdAt`,
+`lastLoginAt`. `avatar` is a `/media/avatars/…` URL or `""`. Password hashes
+are never returned.
 
 **Create** — `POST /api/admin/users`
 

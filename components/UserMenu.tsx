@@ -5,6 +5,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 import type { SessionUser } from "@/lib/types";
 import { openHomeOnStart, setOpenHomeOnStart } from "@/lib/client-prefs";
+import Avatar from "./Avatar";
 import { GearIcon } from "./icons";
 
 export default function UserMenu({ user }: { user: SessionUser | null }) {
@@ -41,8 +42,6 @@ export default function UserMenu({ user }: { user: SessionUser | null }) {
     );
   }
 
-  const initial = (user.name || user.username || "U").trim()[0]?.toUpperCase() ?? "U";
-
   return (
     <div className="user-menu" ref={wrap}>
       <button
@@ -52,7 +51,7 @@ export default function UserMenu({ user }: { user: SessionUser | null }) {
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="user-avatar">{initial}</span>
+        <Avatar name={user.name} src={user.avatar} size={24} />
         <span className="user-name">{user.name}</span>
       </button>
       {open && (
@@ -75,6 +74,9 @@ export default function UserMenu({ user }: { user: SessionUser | null }) {
             />
             Open home page on start
           </label>
+          <Link className="menu-item" href="/profile" onClick={() => setOpen(false)}>
+            Your profile
+          </Link>
           {user.role === "admin" && (
             <Link className="menu-item" href="/settings" onClick={() => setOpen(false)}>
               <GearIcon size={14} /> Settings

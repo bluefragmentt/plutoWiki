@@ -6,10 +6,17 @@ All notable changes to PlutoWiki are recorded here. The format follows
 Versions are `vMAJOR.MINOR`: a substantial feature or rework bumps the major
 version, and every five fixes bump the minor version.
 
-## [Unreleased]
+## [3.0.0] — 2026-12-05
 
 ### Added
 
+- Profiles: every account can have a photo and a display name, edited from
+  **Your profile** in the user menu. Each person has a page at
+  `/u/<username>` with their photo, role, join date and the pages they created.
+  The top bar, the Users table in Settings and page bylines use the same photo.
+- Pages record their author in frontmatter. The byline under the title links to
+  that person's profile, and new pages take the account that created them.
+  Pages written before this release show an author after their next save.
 - The editor link dialog can link to a page or a branch as well as a web
   address. It lists every page and branch with a search box, and choosing one
   links to `/p/<slug>` or `/b/<path>`. The dialog follows the settings panels:

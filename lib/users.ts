@@ -18,6 +18,7 @@ function sanitizeUser(value: unknown): StoredUser | null {
     id: user.id,
     username: typeof user.username === "string" ? user.username : null,
     name: typeof user.name === "string" && user.name ? user.name : user.username ?? "User",
+    avatar: typeof user.avatar === "string" ? user.avatar : "",
     email: typeof user.email === "string" ? user.email : null,
     passwordHash: typeof user.passwordHash === "string" ? user.passwordHash : null,
     role,
@@ -85,6 +86,21 @@ export async function findUserByEmail(email: string): Promise<StoredUser | null>
   return users.find((user) => (user.email ?? "").toLowerCase() === needle) ?? null;
 }
 
+/**
+ * A user by username, falling back to their display name. Page frontmatter
+ * stores whichever the editor had, so both need to resolve to a profile.
+ */
+export async function findUserByHandle(handle: string): Promise<StoredUser | null> {
+  const users = await readUsers();
+  const needle = handle.trim().toLowerCase();
+  if (!needle) return null;
+  return (
+    users.find((user) => (user.username ?? "").toLowerCase() === needle) ??
+    users.find((user) => user.name.toLowerCase() === needle) ??
+    null
+  );
+}
+
 export async function countUsers(): Promise<number> {
   return (await readUsers()).length;
 }
@@ -117,6 +133,7 @@ export async function createCredentialsUser(
     id: crypto.randomUUID(),
     username,
     name: (input.name ?? "").trim() || username,
+    avatar: "",
     email: (input.email ?? "").trim() || null,
     passwordHash,
     role,
@@ -149,6 +166,7 @@ export async function upsertOidcUser(input: {
     id: crypto.randomUUID(),
     username: input.subject,
     name: input.name || input.email || "User",
+    avatar: "",
     email: input.email,
     passwordHash: null,
     role: "user",
@@ -206,10 +224,14 @@ export async function updateUserRole(id: string, role: UserRole): Promise<void> 
 
 export type UpdateUserInput = {
   name?: string;
+  avatar?: string | null;
   email?: string | null;
   role?: UserRole;
   password?: string;
 };
+
+/** Avatars live in the uploads folder, never at an arbitrary address. */
+const AVATAR_RE = /^\/media\/avatars\/[A-Za-z0-9._-]+$/;
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -226,6 +248,13 @@ export async function updateUser(
     const name = String(input.name).trim().slice(0, 80);
     if (!name) throw new Error("A name is required");
     user.name = name;
+  }
+  if (input.avatar !== undefined) {
+    const avatar = input.avatar === null ? "" : String(input.avatar).trim();
+    if (avatar && !AVATAR_RE.test(avatar)) {
+      throw new Error("Upload a photo instead of linking one");
+    }
+    user.avatar = avatar;
   }
   if (input.email !== undefined) {
     const email = input.email === null ? "" : String(input.email).trim();

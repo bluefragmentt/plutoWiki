@@ -132,6 +132,7 @@ async function buildAuthInstance(): Promise<AuthInstance> {
           token.role = stored.role;
           token.username = stored.username;
           token.name = stored.name;
+          token.avatar = stored.avatar;
           token.email = stored.email;
         }
         return token;
@@ -141,6 +142,7 @@ async function buildAuthInstance(): Promise<AuthInstance> {
           session.user.id = String(token.uid);
           session.user.role = token.role === "admin" ? "admin" : "user";
           session.user.username = token.username ?? null;
+          session.user.avatar = token.avatar ?? "";
         }
         return session;
       },
@@ -176,6 +178,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   return {
     id: session.user.id,
     name: session.user.name ?? session.user.username ?? "User",
+    avatar: session.user.avatar ?? "",
     email: session.user.email ?? null,
     username: session.user.username ?? null,
     role: session.user.role === "admin" ? "admin" : "user",

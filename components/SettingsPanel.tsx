@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ApiToken, SafeUser, Settings } from "@/lib/types";
+import Avatar from "./Avatar";
 import { ColorField, ImageField } from "./FormFields";
 import {
   HomeIcon,
@@ -639,7 +640,24 @@ export default function SettingsPanel({
                       <tbody>
                         {users.map((user) => (
                           <tr key={user.id}>
-                            <td>{user.name}</td>
+                            <td>
+                              <span className="user-cell">
+                                <Avatar
+                                  name={user.name}
+                                  src={user.avatar}
+                                  size={22}
+                                />
+                                {user.username ? (
+                                  <Link
+                                    href={`/u/${encodeURIComponent(user.username)}`}
+                                  >
+                                    {user.name}
+                                  </Link>
+                                ) : (
+                                  user.name
+                                )}
+                              </span>
+                            </td>
                             <td>
                               {user.provider === "oidc"
                                 ? user.email ?? "OIDC"
