@@ -2,7 +2,6 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
   poweredByHeader: false,
   outputFileTracingRoot: path.resolve(process.cwd()),
   serverExternalPackages: ["chokidar", "gray-matter", "bcryptjs"],

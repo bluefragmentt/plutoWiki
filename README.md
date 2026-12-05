@@ -12,9 +12,16 @@ and drop, a WYSIWYG editor that speaks Markdown, git-backed page history with
 diffs and restore, a restorable trash, wiki links, search, local accounts and
 optional single sign-on.
 
+> **A note on the project.** PlutoWiki was built for my own use case: a
+> personal, self-hosted home for notes and runbooks. It is public in case it is
+> useful, not because it aims to compete with established wikis. Features land
+> when I need them and the roadmap is my own, so expect opinionated choices and
+> the occasional rough edge. Fork it, strip it down, or take just the parts that
+> fit your setup — that is entirely fair.
+
 ![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
 ![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-5FA04E?logo=nodedotjs&logoColor=white)
-![Docker ready](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
+![Build on host](https://img.shields.io/badge/install-build%20on%20host-4C8DFF?logo=linux&logoColor=white)
 ![Markdown storage](https://img.shields.io/badge/storage-Markdown-4C8DFF?logo=markdown&logoColor=white)
 ![MIT license](https://img.shields.io/badge/license-MIT-3DA639?logo=opensourceinitiative&logoColor=white)
 
@@ -28,6 +35,8 @@ optional single sign-on.
 - [OIDC with Authentik](#oidc-with-authentik)
 - [Using the wiki](#using-the-wiki)
 - [Backups](#backups)
+- [The API](#the-api)
+- [Updating](#updating)
 - [Deployment](#deployment)
 - [Local development](#local-development)
 - [Troubleshooting](#troubleshooting)
@@ -44,16 +53,19 @@ optional single sign-on.
 - **Full Markdown rendering** — GitHub Flavored Markdown, tables, task lists,
   raw HTML (sanitised before it reaches the page) and inline images, so
   shields.io badges render everywhere.
-- **Callouts** — GitHub/Obsidian blockquote syntax, with an optional title and
-  fold markers. The editor has toolbar buttons for them too.
+- **Callouts** — GitHub/Obsidian blockquote syntax with fold markers. Callouts
+  are never labelled with text: a colour and an icon show the type at a glance.
+  The editor has toolbar buttons for them too.
 - **Images** — upload from the editor; files are stored under
   `data/uploads/pages` and served from `/media/...`.
 
 **Organising**
 
-- **Persistent file tree sidebar** — search at the top, the pinned home page
-  under it, a collapsible tree with drag and drop, and your five most recently
-  viewed pages at the bottom.
+- **Persistent branch tree sidebar** — search at the top, the pinned home page
+  under it, a collapsible tree of branches and pages with drag and drop, and your
+  five most recently viewed pages at the bottom.
+- **Branches** — what the filesystem calls folders. Each branch has its own page
+  with a description you can edit and a list of every page inside it.
 - **Wiki links** — `[[Page title]]` links between pages, “Linked from”
   backlinks, and links to pages that do not exist yet open the editor and
   create them.
@@ -65,10 +77,10 @@ optional single sign-on.
 - **Page history** — every save is committed to a git repository inside
   `data/pages/.git`. **History** on a page lists its changes, shows the diff
   for each one, and restores an older version.
-- **Trash** — deleting a page or folder moves it aside instead of erasing it.
-  Anyone signed in restores items from **Deleted pages**; administrators can
-  also purge one item or empty the trash. Restoring a folder keeps files that
-  already exist.
+- **Trash** — deleting a page or branch moves it aside instead of erasing it.
+  Anyone signed in restores items from **Deleted pages**; admins can also purge
+  one item or empty the trash. Restoring a branch keeps files that already
+  exist.
 - **No external services** — no database server, no cache, no object storage.
   One Node process and one `data` directory.
 
@@ -79,52 +91,76 @@ optional single sign-on.
   Settings.
 - **Private by default** — public access is off on new installs, so every route
   requires a login. Turn it on in Settings to publish read-only pages.
-- **Deep customisation** — site name, header or logo, favicon, footer, all theme
-  colours, login background and home page are editable from the web interface.
-  Settings open as a full-page control panel with an icon grid, not the wiki
-  sidebar.
-- **Small footprint** — a standalone Next.js server in a single Docker image,
-  with a `/api/health` endpoint for uptime checks.
+- **Admin API** — a token created by an admin lets a script or an agent create,
+  edit and delete pages, branches, accounts and settings over HTTP. See
+  [API.md](API.md).
+- **Deep customisation** — site name, header, icon, logo, footer, all theme
+  colours, link colour, login background and home page are editable from the web
+  interface. Settings open as a full-page control panel, not the wiki sidebar.
+- **Runs on the host** — one Node process built from source and started by
+  systemd on port 3000, with a `/api/health` endpoint for uptime checks.
 
 ## Quick start
 
-You need Docker (with Compose) or Node.js 20+.
+On a Debian or Ubuntu host (LXC, VM or bare metal), as root:
 
 ```bash
-git clone git@github.com:bluefragmentt/plutoWiki.git
-cd plutoWiki
-docker compose up -d --build
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/bluefragmentt/plutoWiki/main/install.sh)"
 ```
 
-Open <http://localhost:3000>. The first-run wizard creates the administrator
-account and asks for the site name, branding and colours, then signs you in.
-The wiki starts with a few example pages explaining the editor and
-configuration; delete them whenever you like.
+The installer:
 
-To build the image yourself without Compose:
+- installs Node.js 22 (from NodeSource) when Node 20+ is missing, plus `git`;
+- creates a `plutowiki` service account and builds the app into
+  `/opt/plutowiki/app`;
+- keeps every page, account, settings file and API token in
+  `/var/lib/plutowiki`;
+- writes `/etc/pluto-wiki.env` for `AUTH_URL`, `AUTH_SECRET` and
+  `SETUP_TOKEN`;
+- installs and starts `pluto-wiki.service`, enabled at boot, listening on port
+  3000.
 
-```bash
-docker build -t pluto-wiki .
-docker run -d --name pluto-wiki -p 3000:3000 -v "$PWD/data:/data" pluto-wiki
-```
+Then open `http://<host>:3000`. The first-run wizard creates the admin account
+and asks for the site name, branding and colours, then signs you in. The wiki
+starts with a few example pages explaining the editor and configuration; delete
+them whenever you like.
+
+The installer reads the repository over `git`, and this one is private, so it
+works in one of two ways:
+
+- clone the repository yourself and run `sudo bash install.sh` from that
+  checkout, or
+- pass a clone URL that carries a read-only token:
+
+  ```bash
+  sudo PLUTO_WIKI_REPO="https://<token>@github.com/bluefragmentt/plutoWiki.git" \
+    bash install.sh
+  ```
+
+See [Local development](#local-development) if you would rather run the app
+without installing a service.
 
 ## Where everything lives
 
-Everything the wiki owns is under `./data`:
+Everything the wiki owns is under `/var/lib/plutowiki`:
 
 ```
-data/
-├── pages/            # your Markdown pages (nested folders allowed)
+/var/lib/plutowiki/
+├── pages/            # your Markdown pages (nested branches allowed)
 │   └── .git/         # page history, one commit per change
 ├── trash/            # deleted pages and folders, restorable
 ├── uploads/
-│   ├── branding/     # logo, favicon, login background
+│   ├── branding/     # header, icon, logo, login background
 │   └── pages/        # images uploaded from the editor
 ├── config/
 │   ├── settings.json
-│   └── secret        # generated session secret (unless AUTH_SECRET is set)
+│   ├── api-tokens.json   # hashed admin API tokens
+│   └── secret            # generated session secret (unless AUTH_SECRET is set)
 └── users.json
 ```
+
+The app itself lives in `/opt/plutowiki/app` and is safe to replace on an
+update. Set `DATA_DIR` to move the data somewhere else.
 
 Pages use standard frontmatter:
 
@@ -145,22 +181,29 @@ page is pinned at a time.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DATA_DIR` | `./data` | Root for pages, uploads, users and settings |
+| `DATA_DIR` | `/var/lib/plutowiki` | Root for pages, uploads, users and settings |
 | `AUTH_URL` | inferred | Public origin, used for OIDC callbacks |
 | `AUTH_SECRET` | generated | Session signing secret |
 | `SETUP_TOKEN` | unset | Optional secret required to complete first-run setup |
-| `PORT` | `3000` | Port for the standalone server |
+| `PORT` | `3000` | Port for the Node server |
 
-Copy [`.env.example`](.env.example) to `.env` and fill in what you need.
+The service reads environment variables from `/etc/pluto-wiki.env`, which the
+installer creates with commented examples. Edit it, then apply changes:
+
+```bash
+sudo nano /etc/pluto-wiki.env
+sudo systemctl restart pluto-wiki
+```
+
 Everything else — branding, colours, public access, sign-ups, OIDC, the home
-page — lives in **Settings** (a standalone control panel) and is stored in
+page, API tokens — lives in **Settings** and is stored in
 `data/config/settings.json`.
 
 ## Signing in
 
-On first boot every route redirects to `/setup`, which creates the administrator
-and lets you set the site name, header/logo and accent colour. Once setup is
-complete you are signed in and the normal login page takes over.
+On first boot every route redirects to `/setup`, which creates the admin
+account and lets you set the site name, header/logo and accent colour. Once
+setup is complete you are signed in and the normal login page takes over.
 
 New installs have OIDC switched off, use local accounts, and leave local
 sign-ups **off**; the first-run wizard has a checkbox to allow them. Manage
@@ -168,8 +211,8 @@ further accounts in **Settings → Users**.
 
 To protect a fresh install that is already reachable from the internet, set a
 `SETUP_TOKEN` environment variable before the first start. The wizard then asks
-for it, so nobody else can claim the administrator account. Remove the variable
-after setup; leaving it set does not affect normal sign-in.
+for it, so nobody else can claim the admin account. Remove the variable after
+setup; leaving it set does not affect normal sign-in.
 
 Sessions are JWT cookies signed with a secret stored in `data/config/secret`.
 Set `AUTH_SECRET` to manage it yourself, for example when running multiple
@@ -187,16 +230,20 @@ replicas.
    - paste the client ID and secret
 5. Save, sign out, and use **Continue with …** on the login page.
 
-The issuer must be reachable from the wiki container. Metadata is discovered
-from `<issuer>/.well-known/openid-configuration`. Set `AUTH_URL` to the public
+The issuer must be reachable from the wiki host. Metadata is discovered from
+`<issuer>/.well-known/openid-configuration`. Set `AUTH_URL` to the public
 origin so callbacks and cookies use the right scheme and host. Any generic
 OpenID Connect provider works the same way.
 
 ## Using the wiki
 
-- **Create** pages and folders from the buttons at the bottom of the sidebar.
-- **Move** a page or folder by dragging it onto a folder (or onto a page to put
-  it alongside). Dragging to empty space in the tree moves it to the root.
+- **Create** pages with **+** at the bottom of the sidebar, and branches with
+  the branch button to the left of the search box.
+- **Open** a branch by clicking it: the page shows its description and every
+  page inside it. Signed-in users can edit the description there.
+- **Move** a page or branch by dragging it onto another branch (or onto a page
+  to put it alongside). Dragging to empty space in the tree moves it to the
+  root.
 - **Rename** or **delete** from the `⋯` menu on any row. Delete moves the
   item to the trash; anyone signed in can restore it from **Deleted pages** in
   the account menu.
@@ -205,9 +252,10 @@ OpenID Connect provider works the same way.
 - **Home page** is any regular page with *Pin as home page* checked in the
   editor. It sits bold at the top of the sidebar, and each user can turn off
   “Open home page on start” in the account menu.
-- **Branding**: a *header* image is a wide graphic that replaces both the square
-  logo and the site name in the sidebar; a *logo* image only replaces the square
-  mark. Set one or the other.
+- **Branding**: the *header* is a wide image at the top of the sidebar and
+  replaces the mark and site name there. The square *icon* is the mark beside
+  the site name, and is also the browser favicon. The *logo* appears everywhere
+  else, such as the login page, and falls back to the icon.
 - **Search** filters titles and page contents.
 
 Editor shortcuts: `Ctrl/Cmd + S` saves, `Ctrl/Cmd + E` switches between rich
@@ -224,19 +272,24 @@ the page at that name:
 See also [[Runbook]] and [[Getting started/Editor]].
 ```
 
-Callouts use the GitHub and Obsidian blockquote syntax, with an optional title
-and a `+` or `-` after the marker to open or fold the callout:
+Callouts use the GitHub and Obsidian blockquote syntax, with a `+` or `-` after
+the marker to open or fold the callout:
 
 ```md
 > [!NOTE]
 > Something worth knowing.
 
-> [!WARNING] Custom title
+> [!WARNING]
 > Careful here.
 
 > [!TIP]-
 > Hidden until the reader opens it.
 ```
+
+Callouts are not labelled with text. The colour and an icon carry the type, so
+there is nothing to translate or keep in sync. A title written after the marker
+(`> [!WARNING] Custom title`) is still parsed for compatibility but is not
+shown.
 
 Supported types: `note`, `info`, `todo`, `tip`, `hint`, `success`, `important`,
 `abstract`, `example`, `question`, `warning`, `caution`, `danger`, `failure`,
@@ -244,62 +297,121 @@ Supported types: `note`, `info`, `todo`, `tip`, `hint`, `success`, `important`,
 
 ## Backups
 
+Stop the service first so nothing is written mid-copy, then archive the data
+directory:
+
 ```bash
-tar czf wiki-backup.tar.gz data
+sudo systemctl stop pluto-wiki
+sudo tar czf wiki-backup.tar.gz -C /var/lib plutowiki
+sudo systemctl start pluto-wiki
 ```
 
-Restore with `tar xzf wiki-backup.tar.gz` into the same place and restart the
-container. The archive includes `data/pages/.git`, so page history travels with
-the pages, and `git -C data/pages log` works on any machine with git.
+Restore by stopping the service, replacing `/var/lib/plutowiki` with the
+archive contents, and starting it again:
 
-Page history needs the `git` binary. The Docker image installs it; when running
-from source, install git or edits are still saved but no history is kept. The
-History page explains when history is unavailable or a change could not be
-recorded.
+```bash
+sudo systemctl stop pluto-wiki
+sudo rm -rf /var/lib/plutowiki
+sudo tar xzf wiki-backup.tar.gz -C /var/lib
+sudo systemctl start pluto-wiki
+```
+
+The archive includes `plutowiki/pages/.git`, so page history travels with the
+pages, and `git -C /var/lib/plutowiki/pages log` works on any machine with git.
+
+Page history needs the `git` binary; the installer installs it. Without git,
+edits are still saved but no history is kept. The History page explains when
+history is unavailable or a change could not be recorded.
 
 Pages are ordinary Markdown, so they also open in Obsidian, VS Code or any
 other editor. Editing files directly on the host is fine: the sidebar is read
 from disk with mtime validation and a filesystem watcher, so new and changed
 files appear without a restart.
 
+## The API
+
+An admin creates a token in **Settings → API tokens** and hands it to a script
+or an agent. With that token, everything the web interface does is available
+over HTTP:
+
+```bash
+export PLUTO_TOKEN="pluto_…"
+curl -sS http://localhost:3000/api/admin/pages \
+  -H "authorization: Bearer $PLUTO_TOKEN"
+```
+
+The API covers pages (list, search, read, create, update, delete), branches
+(the `/folders` endpoints, kept under that name for compatibility), moves and
+renames, image uploads, accounts, settings, the trash and page history. Tokens
+are admin tokens, hashed on disk, shown once when created, and revoked from the
+same screen. Browsers cannot use the API by cookie alone.
+
+[API.md](API.md) is the full reference: authentication, every endpoint with
+payloads and examples, recipes for agents, and safety notes.
+
+## Updating
+
+Re-run the installer; it fetches `origin/main`, rebuilds, and restarts the
+service:
+
+```bash
+git -C /opt/plutowiki/app pull --ff-only
+sudo bash /opt/plutowiki/app/install.sh
+```
+
+If you installed from your own checkout, `git pull` there and run
+`sudo bash install.sh` from it instead. Data in `/var/lib/plutowiki` and
+configuration in `/etc/pluto-wiki.env` are kept.
+
 ## Deployment
 
 ### Behind HTTPS
 
-Run the container behind a TLS-terminating proxy (Caddy, Traefik, nginx) and set
-both variables in `docker-compose.yml`:
+Run the service behind a TLS-terminating proxy (Caddy, Traefik, nginx) that
+forwards to `127.0.0.1:3000`, and set both variables in
+`/etc/pluto-wiki.env`:
 
-```yaml
-environment:
-  AUTH_URL: https://wiki.example.com
-  AUTH_SECRET: <a long random string>
+```bash
+AUTH_URL=https://wiki.example.com
+AUTH_SECRET=<a long random string>
 ```
+
+then `sudo systemctl restart pluto-wiki`.
 
 `AUTH_URL` must match the public origin exactly, or OIDC callbacks and secure
 cookies will point at the wrong host. If the proxy rewrites `Host`, forward the
 original with `X-Forwarded-Host` so cross-origin checks keep working.
 
-Only expose the port through the proxy; the app itself serves plain HTTP.
+Only expose the port through the proxy; the app itself serves plain HTTP. When
+the proxy runs on the same host, bind the app to loopback by adding
+`Environment=HOSTNAME=127.0.0.1` to the service.
 
 ### Proxmox (LXC)
 
-Create a Debian or Alpine LXC, install Docker (or Docker + Compose), copy this
-folder in, and run `docker compose up -d --build`. The container exposes port
-3000 and stores all state in the mounted `./data` directory. No database or
-object storage is needed; local accounts work fully offline, while OIDC sign-in
-needs network access to your identity provider.
+Create a Debian or Ubuntu LXC with enough disk for Node's build cache (a few
+gigabytes), enable **nesting** so systemd runs inside the container, and run
+the [quick start](#quick-start) inside it. Everything runs in that one
+container: no database, no object storage, and no Docker socket.
 
-The container starts as root only to create and fix ownership of the mounted
-data directory, then runs the server as an unprivileged user (`nextjs`, UID
-1001). If you would rather not start as root, set `user: "1001:1001"` in
-`docker-compose.yml` and make sure `./data` is writable by that UID.
+Local accounts work fully offline. OIDC sign-in needs network access to your
+identity provider.
+
+The service runs as the unprivileged `plutowiki` account, owned by systemd's
+`NoNewPrivileges`, `ProtectSystem=strict` and `ProtectHome` settings, and may
+only write to `/var/lib/plutowiki` and the Next.js cache directory.
 
 ### Health checks
 
 `GET /api/health` returns `200` when the data directory is ready and the app can
-serve pages. Both `docker-compose.yml` and the image define a health check
-against it, so it works with Watchtower, Uptime Kuma and similar tools without
-extra configuration.
+serve pages. Point Uptime Kuma, `systemd`-aware monitoring or any HTTP check at
+it, and use `systemctl is-active pluto-wiki` for process checks.
+
+### Changing the port
+
+The installer writes the port into the unit from `PLUTO_WIKI_PORT`. To change
+it later, edit `Environment=PORT=…` in
+`/etc/systemd/system/pluto-wiki.service`, run `sudo systemctl daemon-reload`,
+and restart the service.
 
 ## Local development
 
@@ -309,8 +421,8 @@ npm run dev
 ```
 
 The app runs at <http://localhost:3000> and writes to `./data` in the project
-directory. `npm run build` produces the standalone server used by the Docker
-image; `npm run typecheck` runs TypeScript without emitting.
+directory. `npm run build` builds it for `npm run start`; `npm run typecheck`
+runs TypeScript without emitting.
 
 Install `git` locally if you want page history during development. Data,
 `.next` and `node_modules` are git-ignored, so a development instance never
@@ -318,10 +430,15 @@ commits notes or secrets.
 
 ## Troubleshooting
 
+**The service does not start, or the browser cannot reach it.** Check
+`systemctl status pluto-wiki` and `journalctl -u pluto-wiki -n 80`. A failed
+build, a Node version below 20, or another process on port 3000 shows up there.
+
 **History says it is unavailable, or a change was not recorded.** The server
 cannot run git or the repository is damaged. History is optional: saves still
-work. Install `git` (present in the Docker image), make sure `data/pages` is
-writable, then retry the save. The History page shows the last error it hit.
+work. Install `git` (the installer does), make sure `/var/lib/plutowiki/pages`
+is writable by `plutowiki`, then retry the save. The History page shows the
+last error it hit.
 
 **OIDC redirects back to the login page.** `AUTH_URL` does not match the public
 origin, or the provider's redirect URI is not
@@ -333,7 +450,11 @@ the exact public origin.
 
 **Changes made on disk do not appear.** The watcher may have missed an event
 (some network filesystems do not emit them); reload after a moment, or restart
-the container. Pages are re-read when their modification time changes.
+the service. Pages are re-read when their modification time changes.
+
+**The admin API answers `401`.** The token is missing, wrong or revoked, or the
+header lacks the `Bearer ` prefix. Browser sessions never authorise the API.
+See [API.md](API.md#troubleshooting).
 
 ## Notes
 
@@ -345,6 +466,8 @@ the container. Pages are re-read when their modification time changes.
 - The sidebar file tree is kept in memory with mtime validation plus a
   filesystem watcher. It is rebuilt from disk on restart, so there is no
   separate index to corrupt.
+- API tokens are stored as SHA-256 hashes in `data/config/api-tokens.json`; the
+  token itself is shown once and cannot be recovered from disk.
 
 ## License
 

@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return unauthorized();
   if (user.role !== "admin") {
-    return forbidden("Only administrators can delete pages permanently");
+    return forbidden("Only admins can delete pages permanently");
   }
 
   const body = await readJson<{ id?: string }>(req);

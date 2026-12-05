@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import { USERS_FILE } from "./paths";
 
-/** True until the first administrator account exists. */
+/** True until the first admin account exists. */
 export async function setupRequired(): Promise<boolean> {
   try {
     const raw = await fs.readFile(USERS_FILE, "utf8");

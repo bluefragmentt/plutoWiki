@@ -79,16 +79,32 @@ function sanitizeUrl(value: unknown, fallback: string): string {
   return fallback;
 }
 
+/**
+ * Older settings files called the square mark `logo` (with a separate
+ * `favicon`). Both are the icon now; the login-only logo is a new field.
+ */
+function migrateLegacySite(input: unknown): unknown {
+  if (!isPlainObject(input) || !isPlainObject(input.site)) return input;
+  const site = input.site;
+  if ("icon" in site) return input;
+  const legacy = site.logo || site.favicon;
+  const next: Record<string, unknown> = {
+    ...site,
+    icon: typeof legacy === "string" ? legacy : "",
+  };
+  delete next.logo;
+  return { ...input, site: next };
+}
+
 function sanitizeSettings(input: unknown, fallback: Settings): Settings {
-  const merged = mergeDeep(fallback, input);
+  const merged = mergeDeep(fallback, migrateLegacySite(input));
   return {
     site: {
       name: sanitizeText(merged.site.name, fallback.site.name, 80) || fallback.site.name,
       description: sanitizeText(merged.site.description, fallback.site.description, 200),
-      logo: sanitizeUrl(merged.site.logo, fallback.site.logo),
       header: sanitizeUrl(merged.site.header, fallback.site.header),
-      logoText: sanitizeText(merged.site.logoText, fallback.site.logoText, 12),
-      favicon: sanitizeUrl(merged.site.favicon, fallback.site.favicon),
+      icon: sanitizeUrl(merged.site.icon, fallback.site.icon),
+      logo: sanitizeUrl(merged.site.logo, fallback.site.logo),
       homePage: sanitizeText(merged.site.homePage, fallback.site.homePage, 300).replace(/^\/+/, ""),
       footer: sanitizeText(merged.site.footer, fallback.site.footer, 200),
     },
@@ -101,6 +117,7 @@ function sanitizeSettings(input: unknown, fallback: Settings): Settings {
       contentText: sanitizeColor(merged.theme.contentText, fallback.theme.contentText),
       editorBg: sanitizeColor(merged.theme.editorBg, fallback.theme.editorBg),
       accent: sanitizeColor(merged.theme.accent, fallback.theme.accent),
+      link: sanitizeColor(merged.theme.link, fallback.theme.link),
       loginBg: sanitizeUrl(merged.theme.loginBg, fallback.theme.loginBg),
       loginOverlay: Math.min(
         100,

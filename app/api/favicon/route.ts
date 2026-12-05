@@ -20,29 +20,38 @@ function generatedIcon(name: string, accent: string) {
 }
 
 export async function GET() {
-  const settings = await getSettings();
-  const custom = settings.site.favicon;
+  let icon = "";
+  let name = "Wiki";
+  let accent = "#4c8dff";
+  try {
+    const settings = await getSettings();
+    icon = settings.site.icon;
+    name = settings.site.name;
+    accent = settings.theme.accent;
+  } catch {
+    // Fall through to the generated icon: the favicon must never 500.
+  }
 
-  if (custom.startsWith("/media/")) {
-    const file = await readUpload(custom.replace(/^\/media\//, ""));
+  if (icon.startsWith("/media/")) {
+    const file = await readUpload(icon.replace(/^\/media\//, ""));
     if (file) {
       return new Response(new Uint8Array(file.data), {
         headers: {
           "content-type": file.type,
-          "cache-control": "public, max-age=60",
+          "cache-control": "public, max-age=3600",
         },
       });
     }
   }
 
-  if (/^https?:\/\//i.test(custom)) {
-    return Response.redirect(custom, 307);
+  if (/^https?:\/\//i.test(icon)) {
+    return Response.redirect(icon, 307);
   }
 
-  return new Response(generatedIcon(settings.site.name, settings.theme.accent), {
+  return new Response(generatedIcon(name, accent), {
     headers: {
       "content-type": "image/svg+xml",
-      "cache-control": "public, max-age=60",
+      "cache-control": "public, max-age=3600",
     },
   });
 }

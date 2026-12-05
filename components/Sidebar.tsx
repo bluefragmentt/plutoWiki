@@ -7,9 +7,9 @@ import type { PageTreeNode, PublicSettings } from "@/lib/types";
 import { getRecents, type Recent } from "@/lib/client-prefs";
 import Brand from "./Brand";
 import {
+  BranchIcon,
   ChevronIcon,
   FileIcon,
-  FolderIcon,
   HomeIcon,
   PlusIcon,
   SearchIcon,
@@ -17,18 +17,26 @@ import {
 
 type SearchHit = { slug: string; title: string; snippet: string };
 
-type Dialog = { type: "page" | "folder"; parent: string };
+type Dialog = { type: "page" | "branch"; parent: string };
 
 const EXPANDED_KEY = "wiki.expanded";
 
-function collectFolders(
+function decode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+function collectBranches(
   nodes: PageTreeNode[],
   output: { path: string; label: string }[] = [{ path: "", label: "/ (root)" }],
 ) {
   for (const node of nodes) {
-    if (node.type === "folder") {
+    if (node.type === "branch") {
       output.push({ path: node.path, label: node.path });
-      collectFolders(node.children, output);
+      collectBranches(node.children, output);
     }
   }
   return output;
@@ -66,12 +74,12 @@ export default function Sidebar({
 
   const currentSlug = useMemo(() => {
     const match = pathname?.match(/^\/(?:p|edit)\/(.+)$/);
-    if (!match) return "";
-    try {
-      return decodeURIComponent(match[1]);
-    } catch {
-      return match[1];
-    }
+    return match ? decode(match[1]) : "";
+  }, [pathname]);
+
+  const currentBranch = useMemo(() => {
+    const match = pathname?.match(/^\/b\/(.+)$/);
+    return match ? decode(match[1]) : "";
   }, [pathname]);
 
   useEffect(() => {
@@ -142,7 +150,10 @@ export default function Sidebar({
 
   function isOpen(path: string): boolean {
     if (path in expanded) return expanded[path];
-    return Boolean(currentSlug && currentSlug.startsWith(path + "/"));
+    return (
+      Boolean(currentSlug && currentSlug.startsWith(path + "/")) ||
+      Boolean(currentBranch && currentBranch.startsWith(path + "/"))
+    );
   }
 
   function toggle(path: string) {
@@ -164,11 +175,11 @@ export default function Sidebar({
     return data;
   }
 
-  async function handleDrop(targetFolder: string, source: string) {
+  async function handleDrop(targetBranch: string, source: string) {
     setDropTarget(null);
     if (!source) return;
     const to =
-      targetFolder ||
+      targetBranch ||
       (source.includes("/") ? source.slice(source.lastIndexOf("/") + 1) : source);
     try {
       const res = await fetch("/api/move", {
@@ -240,13 +251,16 @@ export default function Sidebar({
     }
   }
 
-  async function remove(target: string, kind: "page" | "folder", label: string) {
+  async function remove(target: string, kind: "page" | "branch", label: string) {
     setMenuFor(null);
     const warning =
-      kind === "folder"
-        ? `Delete the folder "${label}" and everything inside it?`
+      kind === "branch"
+        ? `Delete the branch "${label}" and every page inside it?`
         : `Delete "${label}"?`;
-    if (!window.confirm(`${warning} This cannot be undone.`)) return;
+    if (
+      !window.confirm(`${warning} It moves to Deleted pages, where you can restore it.`)
+    )
+      return;
     try {
       if (kind === "page") {
         const res = await fetch(`/api/pages/${target}`, { method: "DELETE" });
@@ -255,7 +269,7 @@ export default function Sidebar({
         const res = await fetch(`/api/folders?path=${encodeURIComponent(target)}`, {
           method: "DELETE",
         });
-        if (!res.ok) throw new Error("Could not delete folder");
+        if (!res.ok) throw new Error("Could not delete branch");
       }
       if (currentSlug === target || currentSlug.startsWith(target + "/")) {
         router.push("/");
@@ -266,17 +280,25 @@ export default function Sidebar({
     }
   }
 
-  const folderOptions = useMemo(() => collectFolders(tree), [tree]);
+  const branchOptions = useMemo(() => collectBranches(tree), [tree]);
 
   function renderNodes(nodes: PageTreeNode[], depth: number): React.ReactNode {
     return nodes.map((node) => {
       const indent = 6 + depth * 13;
-      if (node.type === "folder") {
+      if (node.type === "branch") {
         const opened = isOpen(node.path);
+        const active = currentBranch === node.path;
         return (
-          <div key={`folder:${node.path}`}>
+          <div key={`branch:${node.path}`}>
             <div
-              className={`tree-row ${dropTarget === node.path ? "drop-target" : ""}`}
+              className={[
+                "tree-row",
+                "branch-row",
+                active ? "active" : "",
+                dropTarget === node.path ? "drop-target" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               style={{ paddingLeft: indent }}
               draggable
               onDragStart={(event) => {
@@ -298,16 +320,27 @@ export default function Sidebar({
                 if (!from || from === node.path || node.path.startsWith(from + "/")) return;
                 void handleDrop(node.path, from);
               }}
-              onClick={() => toggle(node.path)}
               title={node.path}
             >
-              <span className={`tree-chevron ${opened ? "open" : ""}`}>
+              <button
+                type="button"
+                className={`tree-chevron branch-toggle ${opened ? "open" : ""}`}
+                aria-label={`${opened ? "Collapse" : "Expand"} ${node.name}`}
+                aria-expanded={opened}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggle(node.path);
+                }}
+              >
                 <ChevronIcon size={11} />
-              </span>
-              <span className="tree-icon">
-                <FolderIcon size={14} />
-              </span>
-              <span className="tree-label">{node.name}</span>
+              </button>
+              <Link
+                href={`/b/${node.path}`}
+                className="tree-label branch-label"
+                onClick={onNavigate}
+              >
+                {node.name}
+              </Link>
               {canEdit && (
                 <button
                   type="button"
@@ -334,14 +367,14 @@ export default function Sidebar({
                     New page inside
                   </button>
                   <button type="button" onClick={() => void rename(node.path)}>
-                    Rename folder
+                    Rename branch
                   </button>
                   <button
                     type="button"
                     className="danger"
-                    onClick={() => void remove(node.path, "folder", node.name)}
+                    onClick={() => void remove(node.path, "branch", node.name)}
                   >
-                    Delete folder
+                    Delete branch
                   </button>
                 </div>
               )}
@@ -440,51 +473,68 @@ export default function Sidebar({
       </Link>
 
       <div className="sidebar-search">
-        <span className="search-icon">
-          <SearchIcon size={14} />
-        </span>
-        <input
-          type="search"
-          value={query}
-          placeholder="Search pages…"
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && results && results[0]) {
-              router.push(`/p/${results[0].slug}`);
-              setQuery("");
-              setResults(null);
-              onNavigate();
-            }
-            if (event.key === "Escape") {
-              setQuery("");
-              setResults(null);
-            }
-          }}
-          aria-label="Search pages"
-        />
-        {query.trim().length > 0 && (
-          <div className="search-results">
-            {searching && <div className="search-empty">Searching…</div>}
-            {!searching && results?.length === 0 && (
-              <div className="search-empty">No matches for “{query.trim()}”.</div>
-            )}
-            {results?.map((hit) => (
-              <Link
-                key={hit.slug}
-                href={`/p/${hit.slug}`}
-                className="search-result"
-                onClick={() => {
-                  setQuery("");
-                  setResults(null);
-                  onNavigate();
-                }}
-              >
-                <strong>{hit.title}</strong>
-                <span>{hit.snippet || hit.slug}</span>
-              </Link>
-            ))}
-          </div>
+        {canEdit && (
+          <button
+            type="button"
+            className="new-branch-btn"
+            aria-label="New branch"
+            title="New branch"
+            onClick={() => {
+              setName("");
+              setError("");
+              setDialog({ type: "branch", parent: "" });
+            }}
+          >
+            <BranchIcon size={15} />
+          </button>
         )}
+        <div className="search-box">
+          <span className="search-icon">
+            <SearchIcon size={14} />
+          </span>
+          <input
+            type="search"
+            value={query}
+            placeholder="Search pages…"
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && results && results[0]) {
+                router.push(`/p/${results[0].slug}`);
+                setQuery("");
+                setResults(null);
+                onNavigate();
+              }
+              if (event.key === "Escape") {
+                setQuery("");
+                setResults(null);
+              }
+            }}
+            aria-label="Search pages"
+          />
+          {query.trim().length > 0 && (
+            <div className="search-results">
+              {searching && <div className="search-empty">Searching…</div>}
+              {!searching && results?.length === 0 && (
+                <div className="search-empty">No matches for “{query.trim()}”.</div>
+              )}
+              {results?.map((hit) => (
+                <Link
+                  key={hit.slug}
+                  href={`/p/${hit.slug}`}
+                  className="search-result"
+                  onClick={() => {
+                    setQuery("");
+                    setResults(null);
+                    onNavigate();
+                  }}
+                >
+                  <strong>{hit.title}</strong>
+                  <span>{hit.snippet || hit.slug}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="sidebar-scroll">
@@ -538,23 +588,15 @@ export default function Sidebar({
         <div className="sidebar-actions">
           <button
             type="button"
+            aria-label="New page"
+            title="New page"
             onClick={() => {
               setName("");
               setError("");
               setDialog({ type: "page", parent: "" });
             }}
           >
-            <PlusIcon size={13} /> New page
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setName("");
-              setError("");
-              setDialog({ type: "folder", parent: "" });
-            }}
-          >
-            <PlusIcon size={13} /> New folder
+            <PlusIcon size={15} />
           </button>
         </div>
       )}
@@ -562,11 +604,11 @@ export default function Sidebar({
       {dialog && (
         <div className="modal-backdrop" onClick={() => setDialog(null)}>
           <div className="modal" onClick={(event) => event.stopPropagation()}>
-            <h3>{dialog.type === "page" ? "New page" : "New folder"}</h3>
+            <h3>{dialog.type === "page" ? "New page" : "New branch"}</h3>
             <form onSubmit={submitDialog}>
               <div className="field">
                 <label htmlFor="new-item-name">
-                  {dialog.type === "page" ? "Page title" : "Folder name"}
+                  {dialog.type === "page" ? "Page title" : "Branch name"}
                 </label>
                 <input
                   id="new-item-name"
@@ -578,7 +620,7 @@ export default function Sidebar({
                 />
               </div>
               <div className="field">
-                <label htmlFor="new-item-parent">Parent folder</label>
+                <label htmlFor="new-item-parent">Parent branch</label>
                 <select
                   id="new-item-parent"
                   value={dialog.parent}
@@ -586,7 +628,7 @@ export default function Sidebar({
                     setDialog({ ...dialog, parent: event.target.value })
                   }
                 >
-                  {folderOptions.map((option) => (
+                  {branchOptions.map((option) => (
                     <option key={option.path} value={option.path}>
                       {option.label}
                     </option>

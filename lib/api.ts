@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 
-export function json(data: unknown, status = 200) {
+export function json(
+  data: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+) {
   return NextResponse.json(data, {
     status,
-    headers: { "cache-control": "no-store" },
+    headers: { "cache-control": "no-store", ...headers },
   });
 }
 

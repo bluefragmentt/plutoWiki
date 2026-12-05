@@ -13,7 +13,7 @@ export const config = {
 /**
  * Build the public origin for redirects. Next's internal request URL reports
  * the container's own host (localhost), which would send browsers to the wrong
- * place behind a reverse proxy or in Docker.
+ * place behind a reverse proxy or in a container.
  */
 function requestOrigin(req: NextRequest): string {
   const configured = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL;
@@ -101,6 +101,12 @@ export default async function middleware(req: NextRequest) {
 
   if (pathname === "/setup") {
     return redirectTo(req, "/");
+  }
+
+  // The admin API authenticates its own bearer tokens. Browser sessions and
+  // cookies never authorize it, so it is skipped here and checked in the route.
+  if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
+    return NextResponse.next();
   }
 
   const isAuthPage = pathname === "/login" || pathname === "/signup";

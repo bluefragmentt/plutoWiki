@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/config";
 import { listPages } from "@/lib/pages";
 import { setupRequired } from "@/lib/setup";
 import { listUsers } from "@/lib/users";
+import { listApiTokens } from "@/lib/api-tokens";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings" };
@@ -27,17 +28,18 @@ export default async function SettingsPage() {
         </header>
         <div className="settings-body">
           <div className="settings-inner">
-            <p>Administrators only.</p>
+            <p>Admins only.</p>
           </div>
         </div>
       </div>
     );
   }
 
-  const [settings, users, pages] = await Promise.all([
+  const [settings, users, pages, tokens] = await Promise.all([
     getSettings(),
     listUsers(),
     listPages(),
+    listApiTokens(),
   ]);
 
   return (
@@ -48,6 +50,7 @@ export default async function SettingsPage() {
       }}
       hasSecret={Boolean(settings.oidc.clientSecret)}
       users={users}
+      tokens={tokens}
       pages={pages.map((page) => ({ slug: page.slug, title: page.title }))}
       currentUserId={user.id}
     />

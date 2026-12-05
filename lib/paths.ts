@@ -13,6 +13,7 @@ export const CONFIG_DIR = path.join(DATA_DIR, "config");
 export const SETTINGS_FILE = path.join(CONFIG_DIR, "settings.json");
 export const USERS_FILE = path.join(DATA_DIR, "users.json");
 export const SECRET_FILE = path.join(CONFIG_DIR, "secret");
+export const API_TOKENS_FILE = path.join(CONFIG_DIR, "api-tokens.json");
 
 export function slugToFile(slug: string): string {
   return path.join(PAGES_DIR, ...slug.split("/").filter(Boolean)) + ".md";

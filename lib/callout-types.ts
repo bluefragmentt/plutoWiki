@@ -17,6 +17,10 @@ export type CalloutType =
   | "bug"
   | "quote";
 
+/**
+ * The known types, used to validate the marker. Callouts are not labelled with
+ * text: the colour and the icon carry the meaning.
+ */
 export const CALLOUT_LABELS: Record<CalloutType, string> = {
   note: "Note",
   info: "Info",

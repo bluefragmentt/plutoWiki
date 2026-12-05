@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { PageTreeNode, PublicSettings, SessionUser } from "@/lib/types";
 import Sidebar from "./Sidebar";
@@ -20,37 +20,60 @@ export default function AppShell({
   user: SessionUser | null;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  // Two separate navigation states: the drawer on small screens, and a
+  // collapsed sidebar on wide ones. The same button drives both.
+  const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawer(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [drawer]);
+
+  function toggleNav() {
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      setDrawer((value) => !value);
+    } else {
+      setCollapsed((value) => !value);
+    }
+  }
 
   return (
-    <div className="shell">
-      <Sidebar
-        settings={settings}
-        tree={tree}
-        home={home}
-        canEdit={Boolean(user)}
-        open={open}
-        onNavigate={() => setOpen(false)}
-      />
-      <div className="main">
-        <header className="topbar">
-          <button
-            type="button"
-            className="icon-btn mobile-only"
-            aria-label="Toggle navigation"
-            onClick={() => setOpen((value) => !value)}
-          >
-            <MenuIcon />
-          </button>
-          <div className="topbar-spacer" />
-          <UserMenu user={user} />
-        </header>
-        <main className="content">{children}</main>
+    <div className={`shell ${collapsed ? "nav-collapsed" : ""}`}>
+      <header className="topbar">
+        <button
+          type="button"
+          className="icon-btn nav-toggle"
+          aria-label="Toggle navigation"
+          aria-expanded={!collapsed}
+          onClick={toggleNav}
+        >
+          <MenuIcon />
+        </button>
+        <div className="topbar-spacer" />
+        <UserMenu user={user} />
+      </header>
+      <div className="shell-body">
+        <Sidebar
+          settings={settings}
+          tree={tree}
+          home={home}
+          canEdit={Boolean(user)}
+          open={drawer}
+          onNavigate={() => setDrawer(false)}
+        />
+        <div className="main">
+          <main className="content">{children}</main>
+        </div>
       </div>
-      {open && (
+      {drawer && (
         <div
           className="sidebar-backdrop"
-          onClick={() => setOpen(false)}
+          onClick={() => setDrawer(false)}
           aria-hidden="true"
         />
       )}

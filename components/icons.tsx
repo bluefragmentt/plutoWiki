@@ -49,6 +49,18 @@ export function FolderIcon(props: IconProps) {
   );
 }
 
+/** A branch: the sidebar's replacement for folders. */
+export function BranchIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="6" cy="5" r="2.1" />
+      <circle cx="6" cy="19" r="2.1" />
+      <circle cx="18" cy="8" r="2.1" />
+      <path d="M6 7.1v9.8M18 10.1v1a5 5 0 0 1-5 5H7.6" />
+    </Svg>
+  );
+}
+
 export function HomeIcon(props: IconProps) {
   return (
     <Svg {...props}>

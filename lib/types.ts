@@ -7,6 +7,7 @@ export type ThemeSettings = {
   contentText: string;
   editorBg: string;
   accent: string;
+  link: string;
   loginBg: string;
   loginOverlay: number;
 };
@@ -14,10 +15,12 @@ export type ThemeSettings = {
 export type SiteSettings = {
   name: string;
   description: string;
-  logo: string;
+  /** Wide image at the top of the sidebar. */
   header: string;
-  logoText: string;
-  favicon: string;
+  /** Square mark in the sidebar, also used as the browser favicon. */
+  icon: string;
+  /** Image for every other surface, such as the login page. */
+  logo: string;
   homePage: string;
   footer: string;
 };
@@ -67,7 +70,7 @@ export type Page = PageMeta & {
 
 export type PageTreeNode =
   | {
-      type: "folder";
+      type: "branch";
       name: string;
       path: string;
       children: PageTreeNode[];
@@ -97,6 +100,17 @@ export type StoredUser = {
 
 export type SafeUser = Omit<StoredUser, "passwordHash">;
 
+/** An admin API token, as shown in Settings. The secret is never stored. */
+export type ApiToken = {
+  id: string;
+  name: string;
+  /** A recognisable fragment, e.g. `pluto_AbCdEf…9xYz`. */
+  prefix: string;
+  createdAt: string;
+  createdBy: string | null;
+  lastUsedAt: string | null;
+};
+
 export type SessionUser = {
   id: string;
   name: string;
@@ -109,10 +123,9 @@ export const DEFAULT_SETTINGS: Settings = {
   site: {
     name: "PlutoWiki",
     description: "",
-    logo: "",
     header: "",
-    logoText: "",
-    favicon: "",
+    icon: "",
+    logo: "",
     homePage: "home",
     footer: "",
   },
@@ -125,6 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
     contentText: "#e6e6ea",
     editorBg: "#242428",
     accent: "#4c8dff",
+    link: "#7ea8ff",
     loginBg: "",
     loginOverlay: 65,
   },

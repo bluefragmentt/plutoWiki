@@ -92,7 +92,12 @@ export default function PageEditor({ page }: { page: Page }) {
   }, [dirty]);
 
   async function remove() {
-    if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return;
+    if (
+      !window.confirm(
+        `Delete "${title}"? It moves to Deleted pages, where you can restore it.`,
+      )
+    )
+      return;
     const res = await fetch(`/api/pages/${page.slug}`, { method: "DELETE" });
     if (!res.ok) {
       setError("Could not delete this page");

@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   }
   const settings = await getSettings();
   if (!settings.access.allowSignup && (await countUsers()) > 0) {
-    return forbidden("Sign-ups are disabled. Ask an administrator for an account.");
+    return forbidden("Sign-ups are disabled. Ask an admin for an account.");
   }
 
   const body = await readJson<{

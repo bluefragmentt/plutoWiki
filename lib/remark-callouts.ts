@@ -20,25 +20,29 @@ function applyCallout(node: MdNode): boolean {
   if (!match) return false;
 
   const type = match[1].toLowerCase() as CalloutType;
-  const label = CALLOUT_LABELS[type];
-  if (!label) return false;
+  if (!CALLOUT_LABELS[type]) return false;
 
-  // The marker sits on the first line; a soft line break starts the body.
+  // The marker sits on the first line; a soft line break starts the body. A
+  // custom title after the marker is accepted but never shown: callouts are
+  // identified by colour and icon only.
   const after = (first.value ?? "").slice(match[0].length);
   const lineBreak = after.indexOf("\n");
-  const custom = (lineBreak === -1 ? after : after.slice(0, lineBreak)).trim();
   const body = lineBreak === -1 ? "" : after.slice(lineBreak + 1);
   const folded = match[2];
 
   node.children = [
-    {
-      type: "paragraph",
-      data: {
-        hName: folded ? "summary" : "span",
-        hProperties: { className: "callout-title" },
-      },
-      children: [{ type: "text", value: custom || label }],
-    },
+    ...(folded
+      ? [
+          {
+            type: "paragraph",
+            data: {
+              hName: "summary",
+              hProperties: { className: "callout-summary" },
+            },
+            children: [],
+          },
+        ]
+      : []),
     ...(body.trim() || inline.length
       ? [
           {

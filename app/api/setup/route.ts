@@ -22,9 +22,10 @@ export async function POST(req: Request) {
       password?: string;
       name?: string;
       siteName?: string;
-      logo?: string;
+      icon?: string;
       header?: string;
       accent?: string;
+      link?: string;
       publicAccess?: boolean;
       allowSignup?: boolean;
       setupToken?: string;
@@ -47,11 +48,12 @@ export async function POST(req: Request) {
     await saveSettings({
       site: {
         name: body.siteName?.trim() || current.site.name,
-        logo: typeof body.logo === "string" ? body.logo : current.site.logo,
+        icon: typeof body.icon === "string" ? body.icon : current.site.icon,
         header: typeof body.header === "string" ? body.header : current.site.header,
       },
       theme: {
         accent: typeof body.accent === "string" ? body.accent : current.theme.accent,
+        link: typeof body.link === "string" ? body.link : current.theme.link,
       },
       access: {
         publicAccess: Boolean(body.publicAccess),

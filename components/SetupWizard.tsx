@@ -8,10 +8,12 @@ import { ColorField, ImageField } from "./FormFields";
 export default function SetupWizard({
   defaultSiteName,
   defaultAccent,
+  defaultLink,
   requiresToken,
 }: {
   defaultSiteName: string;
   defaultAccent: string;
+  defaultLink: string;
   requiresToken: boolean;
 }) {
   const router = useRouter();
@@ -22,8 +24,9 @@ export default function SetupWizard({
   const [confirm, setConfirm] = useState("");
   const [siteName, setSiteName] = useState(defaultSiteName);
   const [header, setHeader] = useState("");
-  const [logo, setLogo] = useState("");
+  const [icon, setIcon] = useState("");
   const [accent, setAccent] = useState(defaultAccent);
+  const [link, setLink] = useState(defaultLink);
   const [publicAccess, setPublicAccess] = useState(false);
   const [allowSignup, setAllowSignup] = useState(false);
   const [setupToken, setSetupToken] = useState("");
@@ -61,9 +64,10 @@ export default function SetupWizard({
           password,
           name: displayName.trim(),
           siteName: siteName.trim(),
-          logo,
+          icon,
           header,
           accent,
+          link,
           publicAccess,
           allowSignup,
           setupToken,
@@ -102,9 +106,9 @@ export default function SetupWizard({
           {header ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img className="login-header" src={header} alt={previewName} />
-          ) : logo ? (
+          ) : icon ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="brand-logo login-logo" src={logo} alt={previewName} />
+            <img className="brand-logo login-logo" src={icon} alt={previewName} />
           ) : (
             <span className="brand-mark">{(previewName[0] ?? "W").toUpperCase()}</span>
           )}
@@ -200,8 +204,13 @@ export default function SetupWizard({
               />
             </div>
             <ImageField label="Header" value={header} onChange={setHeader} />
-            <ImageField label="Logo" value={logo} onChange={setLogo} />
+            <ImageField label="Icon" value={icon} onChange={setIcon} />
+            <p className="field-hint">
+              The header sits at the top of the sidebar. The square icon is
+              used in the sidebar and as the browser favicon.
+            </p>
             <ColorField label="Accent colour" value={accent} onChange={setAccent} />
+            <ColorField label="Link colour" value={link} onChange={setLink} />
             <label className="checkbox-row">
               <input
                 type="checkbox"

@@ -125,12 +125,10 @@ export const Callout = Node.create({
 
   renderHTML({ node, HTMLAttributes }) {
     const type = String(node.attrs.type);
-    const label = String(node.attrs.title || CALLOUT_LABELS[type as CalloutType]);
     return [
       "div",
       mergeAttributes(HTMLAttributes, {
         class: `callout callout-${type}`,
-        "data-callout-title": label,
       }),
       0,
     ];

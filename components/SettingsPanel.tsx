@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { SafeUser, Settings } from "@/lib/types";
+import type { ApiToken, SafeUser, Settings } from "@/lib/types";
 import { ColorField, ImageField } from "./FormFields";
 import {
   HomeIcon,
@@ -15,31 +15,93 @@ import {
   UsersIcon,
 } from "./icons";
 
-type SectionId = "branding" | "appearance" | "home" | "access" | "sso" | "users";
+type SectionId =
+  | "branding"
+  | "appearance"
+  | "home"
+  | "access"
+  | "sso"
+  | "users"
+  | "api";
+
+function shortDate(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString().slice(0, 10);
+}
 
 const SECTIONS: {
   id: SectionId;
   label: string;
+  description: string;
+  group: string;
   Icon: ComponentType<{ size?: number }>;
 }[] = [
-  { id: "branding", label: "Branding", Icon: ImageIcon },
-  { id: "appearance", label: "Appearance", Icon: PaletteIcon },
-  { id: "home", label: "Home page", Icon: HomeIcon },
-  { id: "access", label: "Access", Icon: ShieldIcon },
-  { id: "sso", label: "Single sign-on", Icon: KeyIcon },
-  { id: "users", label: "Users", Icon: UsersIcon },
+  {
+    id: "branding",
+    label: "Branding",
+    description: "Site name, header, icon and logo",
+    group: "Site",
+    Icon: ImageIcon,
+  },
+  {
+    id: "appearance",
+    label: "Appearance",
+    description: "Colours, links and the login background",
+    group: "Site",
+    Icon: PaletteIcon,
+  },
+  {
+    id: "home",
+    label: "Home page",
+    description: "Where the wiki opens",
+    group: "Site",
+    Icon: HomeIcon,
+  },
+  {
+    id: "access",
+    label: "Access",
+    description: "Public reading and sign-ups",
+    group: "Access",
+    Icon: ShieldIcon,
+  },
+  {
+    id: "sso",
+    label: "Single sign-on",
+    description: "Connect a generic OIDC provider",
+    group: "Access",
+    Icon: KeyIcon,
+  },
+  {
+    id: "users",
+    label: "Users",
+    description: "Accounts and their roles",
+    group: "People",
+    Icon: UsersIcon,
+  },
+  {
+    id: "api",
+    label: "API tokens",
+    description: "Let scripts and agents make changes",
+    group: "People",
+    Icon: KeyIcon,
+  },
 ];
+
+const GROUPS = ["Site", "Access", "People"];
 
 export default function SettingsPanel({
   initial,
   hasSecret: initialHasSecret,
   users: initialUsers,
+  tokens: initialTokens,
   pages,
   currentUserId,
 }: {
   initial: Settings;
   hasSecret: boolean;
   users: SafeUser[];
+  tokens: ApiToken[];
   pages: { slug: string; title: string }[];
   currentUserId: string;
 }) {
@@ -53,6 +115,10 @@ export default function SettingsPanel({
   const [error, setError] = useState("");
   const [origin, setOrigin] = useState("");
   const [userError, setUserError] = useState("");
+  const [tokens, setTokens] = useState<ApiToken[]>(initialTokens);
+  const [tokenName, setTokenName] = useState("");
+  const [newToken, setNewToken] = useState("");
+  const [tokenError, setTokenError] = useState("");
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -132,6 +198,49 @@ export default function SettingsPanel({
     setUsers((previous) => previous.filter((user) => user.id !== id));
   }
 
+  async function createToken() {
+    if (!tokenName.trim()) return;
+    setTokenError("");
+    setNewToken("");
+    const res = await fetch("/api/tokens", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: tokenName.trim() }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      token?: string;
+      apiToken?: ApiToken;
+    };
+    if (!res.ok || !data.token || !data.apiToken) {
+      setTokenError(data.error || "Could not create the token");
+      return;
+    }
+    setTokens((previous) => [data.apiToken!, ...previous]);
+    setNewToken(data.token);
+    setTokenName("");
+  }
+
+  async function revokeToken(id: string, label: string) {
+    if (
+      !window.confirm(
+        `Revoke the API token "${label}"? Anything using it stops working immediately.`,
+      )
+    ) {
+      return;
+    }
+    setTokenError("");
+    const res = await fetch(`/api/tokens?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setTokenError(data.error || "Could not revoke the token");
+      return;
+    }
+    setTokens((previous) => previous.filter((token) => token.id !== id));
+  }
+
   const active = SECTIONS.find((entry) => entry.id === section);
 
   return (
@@ -157,19 +266,50 @@ export default function SettingsPanel({
       <div className="settings-body">
         <div className="settings-inner">
           {section === null ? (
-            <div className="settings-tiles">
-              {SECTIONS.map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="settings-tile"
-                  onClick={() => setSection(id)}
-                >
-                  <Icon size={22} />
-                  <span>{label}</span>
-                </button>
+            <>
+              <div className="settings-hero">
+                <h2>Make it yours</h2>
+                <p>
+                  How this wiki looks, who can read and write it, and what is
+                  allowed to talk to it.
+                </p>
+                <div className="settings-hero-meta">
+                  <span className="settings-hero-chip">{form.site.name}</span>
+                  <span className="settings-hero-chip">
+                    {form.access.publicAccess ? "Public reading" : "Private"}
+                  </span>
+                  <span className="settings-hero-chip">
+                    {users.length} {users.length === 1 ? "account" : "accounts"}
+                  </span>
+                </div>
+              </div>
+
+              {GROUPS.map((group) => (
+                <section className="settings-group" key={group}>
+                  <h3 className="settings-group-title">{group}</h3>
+                  <div className="settings-tiles">
+                    {SECTIONS.filter((entry) => entry.group === group).map(
+                      ({ id, label, description, Icon }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          className="settings-tile"
+                          onClick={() => setSection(id)}
+                        >
+                          <span className="tile-icon">
+                            <Icon size={17} />
+                          </span>
+                          <span className="tile-body">
+                            <span className="tile-name">{label}</span>
+                            <span className="tile-desc">{description}</span>
+                          </span>
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </section>
               ))}
-            </div>
+            </>
           ) : (
             <>
               <div className="settings-panel-head">
@@ -186,31 +326,17 @@ export default function SettingsPanel({
 
               <div className="settings-section">
                 {section === "branding" && (
-                  <>
-                    <div className="settings-grid">
-                      <div className="field">
-                        <label htmlFor="site-name">Site name</label>
-                        <input
-                          id="site-name"
-                          type="text"
-                          value={form.site.name}
-                          onChange={(event) =>
-                            update("site", { name: event.target.value })
-                          }
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor="site-logo-text">Logo text</label>
-                        <input
-                          id="site-logo-text"
-                          type="text"
-                          maxLength={12}
-                          value={form.site.logoText}
-                          onChange={(event) =>
-                            update("site", { logoText: event.target.value })
-                          }
-                        />
-                      </div>
+                  <div className="settings-card">
+                    <div className="field">
+                      <label htmlFor="site-name">Site name</label>
+                      <input
+                        id="site-name"
+                        type="text"
+                        value={form.site.name}
+                        onChange={(event) =>
+                          update("site", { name: event.target.value })
+                        }
+                      />
                     </div>
                     <div className="field">
                       <label htmlFor="site-description">Description</label>
@@ -228,11 +354,28 @@ export default function SettingsPanel({
                       value={form.site.header}
                       onChange={(value) => update("site", { header: value })}
                     />
+                    <p className="field-hint">
+                      A wide image at the top of the sidebar. It replaces the
+                      icon and site name there.
+                    </p>
+                    <ImageField
+                      label="Icon"
+                      value={form.site.icon}
+                      onChange={(value) => update("site", { icon: value })}
+                    />
+                    <p className="field-hint">
+                      The square mark next to the site name in the sidebar, and
+                      the browser favicon.
+                    </p>
                     <ImageField
                       label="Logo"
                       value={form.site.logo}
                       onChange={(value) => update("site", { logo: value })}
                     />
+                    <p className="field-hint">
+                      Shown everywhere else, such as the login page. Falls back
+                      to the icon.
+                    </p>
                     <div className="field">
                       <label htmlFor="site-footer">Footer</label>
                       <input
@@ -244,11 +387,11 @@ export default function SettingsPanel({
                         }
                       />
                     </div>
-                  </>
+                  </div>
                 )}
 
                 {section === "appearance" && (
-                  <>
+                  <div className="settings-card">
                     <div className="settings-grid">
                       <ColorField
                         label="Sidebar background"
@@ -290,7 +433,16 @@ export default function SettingsPanel({
                         value={form.theme.accent}
                         onChange={(value) => update("theme", { accent: value })}
                       />
+                      <ColorField
+                        label="Link colour"
+                        value={form.theme.link}
+                        onChange={(value) => update("theme", { link: value })}
+                      />
                     </div>
+                    <p className="field-hint">
+                      The accent colour fills buttons, active rows and highlights.
+                      The link colour is used for links in pages and navigation.
+                    </p>
                     <ImageField
                       label="Login background"
                       value={form.theme.loginBg}
@@ -314,31 +466,37 @@ export default function SettingsPanel({
                         }
                       />
                     </div>
-                  </>
+                  </div>
                 )}
 
                 {section === "home" && (
-                  <div className="field">
-                    <label htmlFor="home-page">Home page</label>
-                    <select
-                      id="home-page"
-                      value={form.site.homePage}
-                      onChange={(event) =>
-                        update("site", { homePage: event.target.value })
-                      }
-                    >
-                      <option value="">Automatic</option>
-                      {pages.map((page) => (
-                        <option key={page.slug} value={page.slug}>
-                          {page.title}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="settings-card">
+                    <div className="field">
+                      <label htmlFor="home-page">Home page</label>
+                      <select
+                        id="home-page"
+                        value={form.site.homePage}
+                        onChange={(event) =>
+                          update("site", { homePage: event.target.value })
+                        }
+                      >
+                        <option value="">Automatic</option>
+                        {pages.map((page) => (
+                          <option key={page.slug} value={page.slug}>
+                            {page.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <p className="field-hint">
+                      Automatic uses the page pinned as home, then “home”, then
+                      the first page alphabetically.
+                    </p>
                   </div>
                 )}
 
                 {section === "access" && (
-                  <>
+                  <div className="settings-card">
                     <label className="checkbox-row">
                       <input
                         type="checkbox"
@@ -349,7 +507,10 @@ export default function SettingsPanel({
                           })
                         }
                       />
-                      <span>Public access</span>
+                      <span>
+                        Public access
+                        <small>Anyone can read pages; editing still needs a login.</small>
+                      </span>
                     </label>
                     <label className="checkbox-row">
                       <input
@@ -361,13 +522,16 @@ export default function SettingsPanel({
                           })
                         }
                       />
-                      <span>Allow local account sign-ups</span>
+                      <span>
+                        Allow local account sign-ups
+                        <small>New accounts can be created from the login page.</small>
+                      </span>
                     </label>
-                  </>
+                  </div>
                 )}
 
                 {section === "sso" && (
-                  <>
+                  <div className="settings-card">
                     <label className="checkbox-row">
                       <input
                         type="checkbox"
@@ -453,11 +617,11 @@ export default function SettingsPanel({
                         onFocus={(event) => event.currentTarget.select()}
                       />
                     </div>
-                  </>
+                  </div>
                 )}
 
                 {section === "users" && (
-                  <>
+                  <div className="settings-card">
                     <table className="users-table">
                       <thead>
                         <tr>
@@ -488,7 +652,7 @@ export default function SettingsPanel({
                                   )
                                 }
                               >
-                                <option value="admin">Administrator</option>
+                                <option value="admin">Admin</option>
                                 <option value="user">User</option>
                               </select>
                             </td>
@@ -508,7 +672,111 @@ export default function SettingsPanel({
                       </tbody>
                     </table>
                     {userError && <p className="error-text">{userError}</p>}
-                  </>
+                  </div>
+                )}
+
+                {section === "api" && (
+                  <div className="settings-card">
+                    <p>
+                      API tokens let scripts and agents change pages, branches,
+                      accounts and settings through <code>/api/admin</code>. A
+                      token acts as the admin who created it, so keep it private
+                      and revoke it when a script stops using it. See API.md for
+                      the full reference.
+                    </p>
+                    {newToken ? (
+                      <div className="field">
+                        <label htmlFor="new-token">New token</label>
+                        <input
+                          id="new-token"
+                          type="text"
+                          readOnly
+                          value={newToken}
+                          onFocus={(event) => event.currentTarget.select()}
+                        />
+                        <p className="field-hint">
+                          Copy it now: it is shown once and cannot be read
+                          again. Only a hash is stored on disk.
+                        </p>
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => setNewToken("")}
+                        >
+                          Done
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="settings-grid">
+                        <div className="field">
+                          <label htmlFor="token-name">Token name</label>
+                          <input
+                            id="token-name"
+                            type="text"
+                            maxLength={60}
+                            placeholder="Backup script"
+                            value={tokenName}
+                            onChange={(event) =>
+                              setTokenName(event.target.value)
+                            }
+                          />
+                        </div>
+                        <div className="field">
+                          <label aria-hidden="true">&nbsp;</label>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => void createToken()}
+                            disabled={!tokenName.trim()}
+                          >
+                            Create token
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <table className="users-table">
+                      <thead>
+                        <tr>
+                          <th>Name</th>
+                          <th>Token</th>
+                          <th>Created</th>
+                          <th>Last used</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tokens.map((token) => (
+                          <tr key={token.id}>
+                            <td>{token.name}</td>
+                            <td>
+                              <code>{token.prefix}</code>
+                            </td>
+                            <td>{shortDate(token.createdAt)}</td>
+                            <td>{shortDate(token.lastUsedAt)}</td>
+                            <td style={{ textAlign: "right" }}>
+                              <button
+                                type="button"
+                                className="btn btn-danger"
+                                onClick={() =>
+                                  void revokeToken(token.id, token.name)
+                                }
+                              >
+                                Revoke
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                        {tokens.length === 0 && (
+                          <tr>
+                            <td colSpan={5}>No API tokens yet.</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                    {tokenError && (
+                      <p className="error-text">{tokenError}</p>
+                    )}
+                  </div>
                 )}
               </div>
             </>

@@ -14,6 +14,7 @@ export default async function SetupPage() {
     <SetupWizard
       defaultSiteName={settings.site.name}
       defaultAccent={settings.theme.accent}
+      defaultLink={settings.theme.link}
       requiresToken={setupTokenRequired()}
     />
   );

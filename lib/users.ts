@@ -180,12 +180,90 @@ export async function markLogin(id: string): Promise<void> {
   await writeUsers(users);
 }
 
+/** The wiki must always keep at least one admin account. */
+function keepsAnAdmin(
+  users: StoredUser[],
+  id: string,
+  role: UserRole,
+): boolean {
+  if (role === "admin") return true;
+  const target = users.find((entry) => entry.id === id);
+  if (!target || target.role !== "admin") return true;
+  return users.some((entry) => entry.id !== id && entry.role === "admin");
+}
+
 export async function updateUserRole(id: string, role: UserRole): Promise<void> {
   const users = await readUsers();
   const user = users.find((entry) => entry.id === id);
   if (!user) throw new Error("User not found");
-  user.role = role === "admin" ? "admin" : "user";
+  const next: UserRole = role === "admin" ? "admin" : "user";
+  if (!keepsAnAdmin(users, id, next)) {
+    throw new Error("You cannot remove the last admin");
+  }
+  user.role = next;
   await writeUsers(users);
+}
+
+export type UpdateUserInput = {
+  name?: string;
+  email?: string | null;
+  role?: UserRole;
+  password?: string;
+};
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Change a name, email, role or password. Returns the safe account. */
+export async function updateUser(
+  id: string,
+  input: UpdateUserInput,
+): Promise<SafeUser> {
+  const users = await readUsers();
+  const user = users.find((entry) => entry.id === id);
+  if (!user) throw new Error("User not found");
+
+  if (input.name !== undefined) {
+    const name = String(input.name).trim().slice(0, 80);
+    if (!name) throw new Error("A name is required");
+    user.name = name;
+  }
+  if (input.email !== undefined) {
+    const email = input.email === null ? "" : String(input.email).trim();
+    if (email && !EMAIL_RE.test(email)) {
+      throw new Error("That email address is not valid");
+    }
+    if (
+      email &&
+      users.some(
+        (entry) =>
+          entry.id !== id &&
+          (entry.email ?? "").toLowerCase() === email.toLowerCase(),
+      )
+    ) {
+      throw new Error("That email address is already in use");
+    }
+    user.email = email || null;
+  }
+  if (input.role !== undefined) {
+    const role: UserRole = input.role === "admin" ? "admin" : "user";
+    if (!keepsAnAdmin(users, id, role)) {
+      throw new Error("You cannot remove the last admin");
+    }
+    user.role = role;
+  }
+  if (input.password !== undefined) {
+    const password = String(input.password);
+    if (password.length < 8) {
+      throw new Error("Password must be at least 8 characters");
+    }
+    if (user.provider !== "credentials") {
+      throw new Error("SSO accounts do not have a password to change");
+    }
+    user.passwordHash = await bcrypt.hash(password, 10);
+  }
+
+  await writeUsers(users);
+  return toSafeUser(user);
 }
 
 export async function deleteUser(id: string): Promise<void> {
@@ -196,7 +274,7 @@ export async function deleteUser(id: string): Promise<void> {
     users.find((user) => user.id === id)?.role === "admin" &&
     !remaining.some((user) => user.role === "admin")
   ) {
-    throw new Error("You cannot remove the last administrator");
+    throw new Error("You cannot remove the last admin");
   }
   await writeUsers(remaining);
 }

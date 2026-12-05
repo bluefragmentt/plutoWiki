@@ -1,0 +1,67 @@
+# Changelog
+
+All notable changes to PlutoWiki are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [1.1.0] — 2026-12-05
+
+### Added
+
+- **Runs on the host.** `install.sh` installs Node.js when needed, builds the
+  app into `/opt/plutowiki/app`, keeps all data in `/var/lib/plutowiki`, writes
+  `/etc/pluto-wiki.env`, and starts a hardened `pluto-wiki.service` on port
+  3000. Re-running the installer is the update path.
+- **Admin API.** An admin creates a token in Settings; that token can create,
+  edit and delete pages, branches, images, accounts, settings and trash over
+  `/api/admin`. Tokens are hashed on disk, shown once, and cannot be minted by
+  another token. `API.md` is the full reference, including recipes for agents.
+- **Branch pages.** Every branch opens a page with its name, an editable
+  description, and a list of the pages inside it. The description is stored in
+  the branch folder as `.branch.json`, so it moves and restores with the branch.
+- **Link colour.** Links now have their own colour in Settings → Appearance,
+  separate from the accent used by buttons, active rows and highlights.
+
+### Changed
+
+- **Folders are branches.** The sidebar, dialogs, documentation and seeded
+  pages use "branch". The `/api/admin/folders` endpoints keep their name so
+  scripts do not break.
+- **Branding fields.** `header` is the wide image at the top of the sidebar,
+  `icon` is the square mark there and the browser favicon, and `logo` is shown
+  everywhere else such as the login page. The separate "logo text" and
+  "favicon" settings are gone; existing settings files migrate the old square
+  logo/favicon into `icon` automatically.
+- **Callouts have no text labels.** Colour and a per-type icon identify them,
+  both in rendered pages and in the editor. A title after the marker is still
+  parsed but never displayed.
+- **Full-width top bar.** The bar now spans the sidebar as well, and the
+  navigation button works on desktop (collapsing the sidebar) as well as on
+  mobile (opening the drawer).
+- **Bigger sidebar header**, and a new sidebar layout: the branch button sits to
+  the left of search, while the floating **+** button for pages stays at the
+  bottom.
+- **Settings redesign.** A grouped overview with short descriptions, and each
+  section in its own panel.
+- "Administrator" is now simply "Admin" throughout the interface.
+- `README.md` explains that this is a personal project rather than a bid to
+  compete with other wikis.
+
+### Fixed
+
+- The browser favicon now follows the uploaded icon. The favicon URL carries a
+  fingerprint of the icon, name and colours, so an icon change is not hidden by
+  the browser's cache.
+
+### Removed
+
+- Docker support: `Dockerfile`, `docker-compose.yml`, the entrypoint and the
+  GHCR release workflow. Data in `data/` is unchanged and works with the host
+  install.
+
+## [1.0.0]
+
+First tagged release: flat-file Markdown pages, WYSIWYG and source editing,
+branches, history, trash, backlinks, search, local accounts and OIDC.
+
+[1.1.0]: https://github.com/bluefragmentt/plutoWiki/compare/v1.0.0...v1.1.0

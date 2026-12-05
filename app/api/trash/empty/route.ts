@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return unauthorized();
   if (user.role !== "admin") {
-    return forbidden("Only administrators can empty the trash");
+    return forbidden("Only admins can empty the trash");
   }
 
   try {

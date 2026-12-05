@@ -196,15 +196,17 @@ async function writeSeedPages() {
 > Paste badges, tables and raw HTML anywhere — they render in the viewer and in the rich text editor.
 `;
 
-  const creatingPages = `Pages live in \`data/pages\` as ordinary Markdown files. Folders on disk become folders in the sidebar.
+  const creatingPages = `Pages live in \`data/pages\` as ordinary Markdown files. Folders on disk appear as **branches** in the sidebar.
 
-## Create pages and folders
+## Create pages and branches
 
-Use **New page** or **New folder** at the bottom of the sidebar. Pick a parent folder to nest the new item. Names are turned into URL-safe file names, while the display title is stored in frontmatter.
+Use the **+** button at the bottom of the sidebar for a new page, or the branch button next to the search box for a new branch. Pick a parent branch to nest the new item. Names are turned into URL-safe file names, while the display title is stored in frontmatter.
+
+Every branch has its own page: click it in the sidebar to see its description and a list of the pages inside it. The description is editable from that page.
 
 ## Move things around
 
-Drag a page or folder onto another folder to move it. Drop it on a page to place it beside that page. Renaming from the row menu changes the file name; the title stays in frontmatter.
+Drag a page or branch onto another branch to move it. Drop it on a page to place it beside that page. Renaming from the row menu changes the file name; the title stays in frontmatter.
 
 ## Frontmatter
 
@@ -248,13 +250,13 @@ Upload images with the image button in the toolbar; they are stored under \`data
 
 ## Branding and colour
 
-Change the site name, logo, favicon, login background and every core colour. Upload a logo or paste an image URL.
+Change the site name, header, icon, logo, login background and every core colour. The **header** is the wide image at the top of the sidebar, the **icon** is the square mark there and the browser favicon, and the **logo** is shown everywhere else such as the login page. Upload an image or paste an image URL.
 
 ## Access
 
 - **Public access off (default)** — every route requires a login.
 - **Public access on** — pages are readable by anyone, editing still requires a login.
-- **Local accounts** — username and password. The administrator is created during first-run setup.
+- **Local accounts** — username and password. The admin account is created during first-run setup.
 - **OIDC** — disabled until you enable it. Works with Authentik or any OpenID Connect provider.
 
 ## OIDC with Authentik
@@ -362,7 +364,7 @@ export async function getTree(): Promise<PageTreeNode[]> {
         a.split("/").pop()!.localeCompare(b.split("/").pop()!),
       )
       .map<PageTreeNode>((folder) => ({
-        type: "folder",
+        type: "branch",
         name: folder.split("/").pop()!,
         path: folder,
         children: build(folder),
@@ -490,6 +492,15 @@ export async function createPage(
   const title = input.title.trim().slice(0, 200) || "Untitled";
   const slug = requested || (await uniqueSlug(slugifyTitle(title), parent));
   if (!isValidSlug(slug)) throw new Error("Invalid page name");
+  if (requested) {
+    // An explicit path never overwrites an existing page.
+    try {
+      await fs.access(assertInsidePages(slugToFile(slug)));
+      throw new Error("A page with that name already exists");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
   const now = new Date().toISOString();
   await fs.mkdir(path.dirname(assertInsidePages(slugToFile(slug))), {
     recursive: true,

@@ -18,19 +18,8 @@ export default function AuthLayout({
     >
       <div className="login-inner">
         <div className="login-brand">
-          {settings.site.header ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              className="login-header"
-              src={settings.site.header}
-              alt={settings.site.name}
-            />
-          ) : (
-            <>
-              <Brand settings={publicSettings(settings)} />
-              <h1>{settings.site.name}</h1>
-            </>
-          )}
+          <Brand settings={publicSettings(settings)} variant="logo" />
+          <h1>{settings.site.name}</h1>
           {settings.site.description && <p>{settings.site.description}</p>}
         </div>
         {children}
