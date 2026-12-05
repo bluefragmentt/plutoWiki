@@ -9,10 +9,12 @@
 #   sudo bash /opt/plutowiki/app/update.sh
 #   sudo bash update.sh --check
 #   sudo bash update.sh --rollback
+#   sudo bash update.sh --source ~/plutoWiki
 #
 # Options:
 #   --branch NAME   Branch to follow (default: main)
-#   --check         Report the running and available commit, change nothing
+#   --source DIR    Copy the code from a checkout instead of fetching
+#   --check         Report the running and available version, change nothing
 #   --rollback      Rebuild the commit that ran before the last update
 #   -h, --help      Show this help
 
@@ -22,9 +24,11 @@ APP_DIR="${PLUTO_WIKI_APP:-/opt/plutowiki/app}"
 SERVICE="${PLUTO_WIKI_SERVICE:-pluto-wiki}"
 SERVICE_USER="${PLUTO_WIKI_USER:-plutowiki}"
 PORT="${PLUTO_WIKI_PORT:-3000}"
+REPO_URL="${PLUTO_WIKI_REPO:-https://github.com/bluefragmentt/plutoWiki.git}"
 BRANCH="main"
 CHECK=0
 ROLLBACK=0
+SOURCE_DIR=""
 TARGET=""
 CURRENT=""
 CURRENT_VERSION=""
@@ -47,12 +51,23 @@ tokens stay in the data directory, and the configuration stays in the env file.
   sudo bash /opt/plutowiki/app/update.sh
   sudo bash update.sh --check
   sudo bash update.sh --rollback
+  sudo bash update.sh --source ~/plutoWiki
 
 Options:
   --branch NAME   Branch to follow (default: main)
-  --check         Report the running and available commit, change nothing
+  --source DIR    Copy the code from a checkout instead of fetching
+  --check         Report the running and available version, change nothing
   --rollback      Rebuild the commit that ran before the last update
   -h, --help      Show this help
+
+When the app directory has no git checkout (it was copied from one), the first
+run attaches a checkout from the repository. For a private repository pass a
+clone URL with a token:
+
+  sudo PLUTO_WIKI_REPO="https://<token>@github.com/bluefragmentt/plutoWiki.git" \
+    bash /opt/plutowiki/app/update.sh
+
+Or copy the code from a local checkout with --source.
 USAGE
 }
 
@@ -62,6 +77,11 @@ parse_args() {
       --branch)
         [ $# -ge 2 ] || fail "--branch needs a name"
         BRANCH="$2"
+        shift 2
+        ;;
+      --source)
+        [ $# -ge 2 ] || fail "--source needs a directory"
+        SOURCE_DIR="$2"
         shift 2
         ;;
       --check)
@@ -84,19 +104,18 @@ parse_args() {
   if [ "$CHECK" -eq 1 ] && [ "$ROLLBACK" -eq 1 ]; then
     fail "Use either --check or --rollback, not both."
   fi
-}
-
-app_version() {
-  if [ -f "$APP_DIR/package.json" ]; then
-    awk -F'"' '/"version"/ { print $4; exit }' "$APP_DIR/package.json"
-  else
-    printf '?'
+  if [ -n "$SOURCE_DIR" ] && [ "$ROLLBACK" -eq 1 ]; then
+    fail "--rollback needs a git checkout; it cannot be used with --source."
   fi
 }
 
-target_version() {
-  git -C "$APP_DIR" cat-file -p "$TARGET:package.json" 2>/dev/null |
-    awk -F'"' '/"version"/ { print $4; exit }'
+package_version() {
+  local file="$1/package.json"
+  if [ -f "$file" ]; then
+    awk -F'"' '/"version"/ { print $4; exit }' "$file"
+  else
+    printf '?'
+  fi
 }
 
 short_commit() {
@@ -126,8 +145,59 @@ build() {
   chown -R "$SERVICE_USER:$SERVICE_USER" "$install_dir"
   say "Installing dependencies and building (this takes a few minutes)"
   if ! su -s /bin/bash "$SERVICE_USER" -c "cd '$APP_DIR' && npm ci --no-audit --no-fund && npm run build"; then
-    fail "The build failed, so the service was not restarted. Roll back with: sudo bash $0 --rollback"
+    if [ -f "$STATE_FILE" ]; then
+      fail "The build failed, so the service was not restarted. Roll back with: sudo bash $0 --rollback"
+    fi
+    fail "The build failed, so the service was not restarted. Fix the error above and run this again."
   fi
+}
+
+finish() {
+  say "Restarting $SERVICE"
+  systemctl restart "$SERVICE"
+  wait_for_health
+  printf '\n'
+  say "Now running v$(package_version "$APP_DIR")"
+  if [ -n "$CURRENT" ]; then
+    warn "Previous commit: $(short_commit "$CURRENT") — roll back with: sudo bash $0 --rollback"
+  fi
+}
+
+attach_checkout() {
+  say "No git checkout in $APP_DIR; attaching one from $REPO_URL"
+  git -C "$APP_DIR" init -q 2>/dev/null || fail "Could not initialise a git checkout in $APP_DIR."
+  if git -C "$APP_DIR" remote get-url origin >/dev/null 2>&1; then
+    git -C "$APP_DIR" remote set-url origin "$REPO_URL"
+  else
+    git -C "$APP_DIR" remote add origin "$REPO_URL"
+  fi
+  if ! git -C "$APP_DIR" fetch --depth 1 origin "$BRANCH"; then
+    fail "Could not fetch origin/$BRANCH. For a private repository pass a clone URL with a token: sudo PLUTO_WIKI_REPO=\"https://<token>@github.com/bluefragmentt/plutoWiki.git\" bash $0, or copy a checkout with --source DIR."
+  fi
+  TARGET="$(git -C "$APP_DIR" rev-parse FETCH_HEAD)"
+}
+
+sync_from_source() {
+  local source="$1"
+  [ -d "$source" ] || fail "Source directory not found: $source"
+  source="$(cd "$source" && pwd -P)"
+  [ -f "$source/package.json" ] || fail "$source does not look like a PlutoWiki checkout."
+  if [ "$source" = "$(cd "$APP_DIR" && pwd -P)" ]; then
+    fail "The source and the app directory are the same: $source"
+  fi
+
+  if [ "$CHECK" -eq 1 ]; then
+    say "Installed: v$(package_version "$APP_DIR")  Checkout: v$(package_version "$source")  ($source)"
+    exit 0
+  fi
+
+  say "Copying $source into $APP_DIR"
+  # Drop the previous code, keep dependencies and the build cache for a faster
+  # rebuild. The data directory lives elsewhere and is not involved.
+  find "$APP_DIR" -mindepth 1 -maxdepth 1 \
+    ! -name node_modules ! -name .next -exec rm -rf {} +
+  (cd "$source" && tar --exclude=./node_modules --exclude=./.next \
+    --exclude=./data --exclude=./.git -cf - .) | (cd "$APP_DIR" && tar -xf -)
 }
 
 main() {
@@ -137,11 +207,20 @@ main() {
   command -v systemctl >/dev/null 2>&1 || fail "systemd is required."
   systemctl cat "$SERVICE" >/dev/null 2>&1 ||
     fail "$SERVICE is not installed. Run install.sh to install PlutoWiki first."
-  [ -d "$APP_DIR/.git" ] ||
-    fail "$APP_DIR is not a git checkout. Reinstall with install.sh, or update your own checkout and run install.sh from it."
+  [ -d "$APP_DIR" ] || fail "No app directory at $APP_DIR. Run install.sh first."
 
-  CURRENT="$(git -C "$APP_DIR" rev-parse HEAD)"
-  CURRENT_VERSION="$(app_version)"
+  CURRENT_VERSION="$(package_version "$APP_DIR")"
+
+  if [ -n "$SOURCE_DIR" ]; then
+    sync_from_source "$SOURCE_DIR"
+    build
+    finish
+    exit 0
+  fi
+
+  if [ -d "$APP_DIR/.git" ]; then
+    CURRENT="$(git -C "$APP_DIR" rev-parse HEAD 2>/dev/null || true)"
+  fi
 
   if [ "$ROLLBACK" -eq 1 ]; then
     [ -f "$STATE_FILE" ] || fail "No previous commit is recorded in $STATE_FILE."
@@ -153,41 +232,42 @@ main() {
       exit 0
     fi
     say "Rolling back v$CURRENT_VERSION ($(short_commit "$CURRENT")) to $(short_commit "$TARGET")"
-  else
+  elif [ "$CHECK" -eq 1 ]; then
+    if [ -z "$CURRENT" ]; then
+      say "v$CURRENT_VERSION is installed from a copy, not a git checkout."
+      say "Run update.sh to attach a checkout, or update.sh --source DIR to copy one."
+      exit 0
+    fi
     say "Fetching origin/$BRANCH"
-    if ! git -C "$APP_DIR" fetch --depth 1 origin "$BRANCH"; then
+    git -C "$APP_DIR" fetch --depth 1 origin "$BRANCH" ||
       fail "Could not fetch origin/$BRANCH. Check the remote: git -C $APP_DIR remote -v"
-    fi
     TARGET="$(git -C "$APP_DIR" rev-parse FETCH_HEAD)"
-
-    if [ "$CHECK" -eq 1 ]; then
-      if [ "$TARGET" = "$CURRENT" ]; then
-        say "Up to date: v$CURRENT_VERSION ($(short_commit "$CURRENT"))"
-      else
-        say "Update available: v$CURRENT_VERSION ($(short_commit "$CURRENT")) -> v$(target_version) ($(short_commit "$TARGET"))"
-      fi
-      exit 0
-    fi
-
     if [ "$TARGET" = "$CURRENT" ]; then
-      say "Already up to date: v$CURRENT_VERSION ($(short_commit "$CURRENT"))"
-      exit 0
+      say "Up to date: v$CURRENT_VERSION ($(short_commit "$CURRENT"))"
+    else
+      say "Update available: v$CURRENT_VERSION ($(short_commit "$CURRENT")) -> v$(git -C "$APP_DIR" cat-file -p "$TARGET:package.json" 2>/dev/null | awk -F'"' '/"version"/ { print $4; exit }') ($(short_commit "$TARGET"))"
     fi
-
-    say "Updating v$CURRENT_VERSION ($(short_commit "$CURRENT")) -> v$(target_version) ($(short_commit "$TARGET"))"
-    printf '%s\n' "$CURRENT" >"$STATE_FILE"
+    exit 0
+  else
+    if [ -z "$CURRENT" ]; then
+      attach_checkout
+    else
+      say "Fetching origin/$BRANCH"
+      git -C "$APP_DIR" fetch --depth 1 origin "$BRANCH" ||
+        fail "Could not fetch origin/$BRANCH. Check the remote: git -C $APP_DIR remote -v"
+      TARGET="$(git -C "$APP_DIR" rev-parse FETCH_HEAD)"
+      if [ "$TARGET" = "$CURRENT" ]; then
+        say "Already up to date: v$CURRENT_VERSION ($(short_commit "$CURRENT"))"
+        exit 0
+      fi
+      say "Updating v$CURRENT_VERSION ($(short_commit "$CURRENT")) -> v$(git -C "$APP_DIR" cat-file -p "$TARGET:package.json" 2>/dev/null | awk -F'"' '/"version"/ { print $4; exit }') ($(short_commit "$TARGET"))"
+      printf '%s\n' "$CURRENT" >"$STATE_FILE"
+    fi
   fi
 
   git -C "$APP_DIR" reset --hard "$TARGET" >/dev/null
   build
-
-  say "Restarting $SERVICE"
-  systemctl restart "$SERVICE"
-  wait_for_health
-
-  printf '\n'
-  say "Updated to v$(app_version) ($(short_commit HEAD))"
-  warn "Previous commit: $(short_commit "$CURRENT") — roll back with: sudo bash $0 --rollback"
+  finish
 }
 
 if [ "${BASH_SOURCE[0]:-}" = "$0" ]; then

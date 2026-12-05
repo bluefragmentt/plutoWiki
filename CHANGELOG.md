@@ -6,6 +6,15 @@ All notable changes to PlutoWiki are recorded here. The format follows
 Versions are `vMAJOR.MINOR`: a substantial feature or rework bumps the major
 version, and every five fixes bump the minor version.
 
+## [Unreleased]
+
+### Fixed
+
+- `update.sh` stopped with "not a git checkout" on installs whose app directory
+  was copied from a checkout. The first run now attaches a git checkout from
+  the repository, and `--source DIR` copies the code from a local checkout
+  instead. The data directory is still never touched.
+
 ## [2.1.0] — 2026-12-05
 
 The version number now follows the project rule. The host install and interface

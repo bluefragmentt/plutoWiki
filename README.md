@@ -363,9 +363,22 @@ tokens are untouched. When the checkout is already current it stops without
 rebuilding.
 
 `--check` reports the running and available version without changing anything,
-and `--rollback` rebuilds the commit that ran before the last update. If you
-installed from your own checkout, `git pull` there and run
-`sudo bash install.sh` from it instead.
+and `--rollback` rebuilds the commit that ran before the last update.
+
+If the app directory has no git checkout (it was copied from one), the first run
+attaches a checkout from the repository. For this private repository pass a
+clone URL with a token:
+
+```bash
+sudo PLUTO_WIKI_REPO="https://<token>@github.com/bluefragmentt/plutoWiki.git" \
+  bash /opt/plutowiki/app/update.sh
+```
+
+Alternatively, copy the code from a local checkout without git:
+
+```bash
+sudo bash /opt/plutowiki/app/update.sh --source ~/plutoWiki
+```
 
 ## Versioning
 
