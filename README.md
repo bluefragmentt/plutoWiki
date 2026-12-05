@@ -373,6 +373,9 @@ Versions are `vMAJOR.MINOR`. A substantial feature or rework bumps the major
 version; every five fixes bump the minor version. Fixes ship as they land, so
 the count starts again after each minor release.
 
+The current series starts at 2.0 with the host install and interface overhaul;
+the fixes released as 1.1.1 moved it to 2.1.
+
 ## Deployment
 
 ### Behind HTTPS

@@ -6,7 +6,11 @@ All notable changes to PlutoWiki are recorded here. The format follows
 Versions are `vMAJOR.MINOR`: a substantial feature or rework bumps the major
 version, and every five fixes bump the minor version.
 
-## [1.2.0] — 2026-12-05
+## [2.1.0] — 2026-12-05
+
+The version number now follows the project rule. The host install and interface
+overhaul released as 1.1.0 is the 2.0 baseline, and the six fixes from 1.1.1 put
+the minor at 2.1. Earlier entries keep the numbers they were released under.
 
 ### Added
 
@@ -94,6 +98,6 @@ Visual fixes found by reviewing the new interface in a browser.
 First tagged release: flat-file Markdown pages, WYSIWYG and source editing,
 branches, history, trash, backlinks, search, local accounts and OIDC.
 
-[1.2.0]: https://github.com/bluefragmentt/plutoWiki/compare/v1.1.1...v1.2.0
+[2.1.0]: https://github.com/bluefragmentt/plutoWiki/compare/v1.1.1...v2.1.0
 [1.1.1]: https://github.com/bluefragmentt/plutoWiki/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/bluefragmentt/plutoWiki/compare/v1.0.0...v1.1.0
