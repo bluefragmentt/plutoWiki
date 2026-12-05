@@ -126,17 +126,9 @@ and asks for the site name, branding and colours, then signs you in. The wiki
 starts with a few example pages explaining the editor and configuration; delete
 them whenever you like.
 
-The installer reads the repository over `git`, and this one is private, so it
-works in one of two ways:
-
-- clone the repository yourself and run `sudo bash install.sh` from that
-  checkout, or
-- pass a clone URL that carries a read-only token:
-
-  ```bash
-  sudo PLUTO_WIKI_REPO="https://<token>@github.com/bluefragmentt/plutoWiki.git" \
-    bash install.sh
-  ```
+The installer clones the repository over `git`. It is public, so the one-liner
+above works as-is. Cloning it yourself and running `sudo bash install.sh` from
+that checkout works too, and gives you a local source for `--source` updates.
 
 See [Local development](#local-development) if you would rather run the app
 without installing a service.
@@ -366,15 +358,8 @@ rebuilding.
 and `--rollback` rebuilds the commit that ran before the last update.
 
 If the app directory has no git checkout (it was copied from one), the first run
-attaches a checkout from the repository. For this private repository pass a
-clone URL with a token:
-
-```bash
-sudo PLUTO_WIKI_REPO="https://<token>@github.com/bluefragmentt/plutoWiki.git" \
-  bash /opt/plutowiki/app/update.sh
-```
-
-Alternatively, copy the code from a local checkout without git:
+attaches a checkout from the public repository. To copy the code from a local
+checkout instead, without git:
 
 ```bash
 sudo bash /opt/plutowiki/app/update.sh --source ~/plutoWiki

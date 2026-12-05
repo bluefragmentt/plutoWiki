@@ -61,13 +61,8 @@ Options:
   -h, --help      Show this help
 
 When the app directory has no git checkout (it was copied from one), the first
-run attaches a checkout from the repository. For a private repository pass a
-clone URL with a token:
-
-  sudo PLUTO_WIKI_REPO="https://<token>@github.com/bluefragmentt/plutoWiki.git" \
-    bash /opt/plutowiki/app/update.sh
-
-Or copy the code from a local checkout with --source.
+run attaches a checkout from https://github.com/bluefragmentt/plutoWiki. To copy
+the code from a local checkout instead, use --source DIR.
 USAGE
 }
 
@@ -172,7 +167,7 @@ attach_checkout() {
     git -C "$APP_DIR" remote add origin "$REPO_URL"
   fi
   if ! git -C "$APP_DIR" fetch --depth 1 origin "$BRANCH"; then
-    fail "Could not fetch origin/$BRANCH. For a private repository pass a clone URL with a token: sudo PLUTO_WIKI_REPO=\"https://<token>@github.com/bluefragmentt/plutoWiki.git\" bash $0, or copy a checkout with --source DIR."
+    fail "Could not fetch origin/$BRANCH. Check the network and the remote (git -C $APP_DIR remote -v), set PLUTO_WIKI_REPO to another clone URL, or copy a checkout with --source DIR."
   fi
   TARGET="$(git -C "$APP_DIR" rev-parse FETCH_HEAD)"
 }
