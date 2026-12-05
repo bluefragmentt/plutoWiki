@@ -12,7 +12,9 @@ version, and every five fixes bump the minor version.
 
 - The editor link dialog can link to a page or a branch as well as a web
   address. It lists every page and branch with a search box, and choosing one
-  links to `/p/<slug>` or `/b/<path>`.
+  links to `/p/<slug>` or `/b/<path>`. The dialog follows the settings panels:
+  an icon header, an "or" divider, grouped rows with page and branch icons, and
+  a danger-toned Remove link.
 
 ### Fixed
 

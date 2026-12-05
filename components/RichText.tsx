@@ -17,6 +17,26 @@ import { Markdown } from "@tiptap/markdown";
 import { CALLOUT_LABELS, EDITOR_CALLOUTS } from "@/lib/callout-types";
 import { applyCallout, Callout } from "@/lib/tiptap-callout";
 import type { PageTreeNode } from "@/lib/types";
+import { BranchIcon, FileIcon, SearchIcon } from "./icons";
+
+function LinkGlyph() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  );
+}
 
 type LinkTarget = {
   kind: "page" | "branch";
@@ -294,73 +314,105 @@ const RichText = forwardRef<
               if (event.key === "Escape") setLinkOpen(false);
             }}
           >
-            <h3>Add link</h3>
-            <div className="field">
-              <label htmlFor="link-url">Web address</label>
-              <input
-                id="link-url"
-                type="text"
-                autoFocus
-                value={linkUrl}
-                placeholder="https://example.com"
-                onChange={(event) => setLinkUrl(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    applyLink(linkUrl);
-                  }
-                }}
-              />
+            <div className="link-head">
+              <span className="link-head-icon" aria-hidden="true">
+                <LinkGlyph />
+              </span>
+              <div>
+                <h3>Add link</h3>
+                <p>Link to a web address, a page or a branch.</p>
+              </div>
             </div>
 
-            <div className="link-picker">
-              <label htmlFor="link-search">Or choose a page or branch</label>
+            <label className="link-label" htmlFor="link-url">
+              Web address
+            </label>
+            <input
+              id="link-url"
+              type="text"
+              className="link-input"
+              autoFocus
+              value={linkUrl}
+              placeholder="https://example.com"
+              onChange={(event) => setLinkUrl(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  applyLink(linkUrl);
+                }
+              }}
+            />
+
+            <div className="link-or" aria-hidden="true">
+              <span>or link a page</span>
+            </div>
+
+            <div className="link-search">
+              <SearchIcon size={14} />
               <input
                 id="link-search"
                 type="text"
                 value={linkQuery}
                 placeholder="Search pages and branches"
+                aria-label="Search pages and branches"
                 onChange={(event) => setLinkQuery(event.target.value)}
               />
-              {linkError && <p className="link-picker-note error-text">{linkError}</p>}
-              {!linkError && !linkTargets && (
-                <p className="link-picker-note">Loading…</p>
-              )}
-              {linkTargets && linkMatches.length === 0 && (
-                <p className="link-picker-note">Nothing matches that search.</p>
-              )}
-              {linkMatches.length > 0 && (
-                <div className="link-picker-list">
-                  {(
-                    [
-                      ["Pages", linkPages],
-                      ["Branches", linkBranches],
-                    ] as const
-                  ).map(([group, items]) =>
-                    items.length ? (
-                      <div className="link-picker-group" key={group}>
-                        <span className="link-picker-heading">{group}</span>
-                        {items.map((item) => (
-                          <button
-                            key={item.href}
-                            type="button"
-                            className="link-picker-item"
-                            onClick={() => applyLink(item.href)}
-                          >
-                            <span className="link-picker-label">{item.label}</span>
-                            <span className="link-picker-path">{item.detail}</span>
-                          </button>
-                        ))}
-                      </div>
-                    ) : null,
-                  )}
-                </div>
-              )}
             </div>
 
-            <div className="modal-actions">
+            {linkError && <p className="link-note error-text">{linkError}</p>}
+            {!linkError && !linkTargets && (
+              <p className="link-empty">Loading pages…</p>
+            )}
+            {linkTargets && linkMatches.length === 0 && (
+              <p className="link-empty">
+                No page or branch matches “{linkQuery.trim()}”.
+              </p>
+            )}
+            {linkMatches.length > 0 && (
+              <div className="link-picker-list">
+                {(
+                  [
+                    ["Pages", linkPages],
+                    ["Branches", linkBranches],
+                  ] as const
+                ).map(([group, items]) =>
+                  items.length ? (
+                    <div className="link-picker-group" key={group}>
+                      <span className="link-picker-heading">
+                        {group}
+                        <span className="link-picker-count">{items.length}</span>
+                      </span>
+                      {items.map((item) => (
+                        <button
+                          key={item.href}
+                          type="button"
+                          className="link-picker-item"
+                          onClick={() => applyLink(item.href)}
+                        >
+                          <span className="link-picker-icon" aria-hidden="true">
+                            {item.kind === "branch" ? (
+                              <BranchIcon size={14} />
+                            ) : (
+                              <FileIcon size={14} />
+                            )}
+                          </span>
+                          <span className="link-picker-label">{item.label}</span>
+                          <span className="link-picker-path">{item.detail}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null,
+                )}
+              </div>
+            )}
+
+            <div className="link-actions">
               {linkEditing && (
-                <button type="button" className="btn" onClick={() => applyLink("")}>
+                <button
+                  type="button"
+                  className="link-remove"
+                  onClick={() => applyLink("")}
+                >
                   Remove link
                 </button>
               )}
