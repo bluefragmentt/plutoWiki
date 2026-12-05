@@ -4,6 +4,16 @@ All notable changes to PlutoWiki are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `migrate-from-docker.sh` moves an existing Docker install onto the host
+  service: it copies the container data, installs the service when it is
+  missing, carries `AUTH_URL` and `AUTH_SECRET` across, backs up any data
+  already on the host, restores ownership and starts the service. `--dry-run`
+  shows the plan without changing anything.
+
 ## [1.1.1] — 2026-12-05
 
 Visual fixes found by reviewing the new interface in a browser.
