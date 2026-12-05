@@ -4,6 +4,23 @@ All notable changes to PlutoWiki are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] — 2026-12-05
+
+Visual fixes found by reviewing the new interface in a browser.
+
+### Fixed
+
+- A wide logo keeps its aspect ratio on the login page instead of being
+  squeezed into the square icon size.
+- Branding image previews in Settings show wide images at their real
+  proportions rather than as a thin sliver.
+- Sidebar branch and page labels share one alignment, so a page at the wiki
+  root no longer looks like a child of the branch above it.
+- Branch names use the sidebar text colour, not the page link colour.
+- A folded callout shows a chevron and reads as expandable, instead of looking
+  like an empty coloured box.
+- Image hints in Settings have breathing room before the next field label.
+
 ## [1.1.0] — 2026-12-05
 
 ### Added
@@ -64,4 +81,5 @@ All notable changes to PlutoWiki are recorded here. The format follows
 First tagged release: flat-file Markdown pages, WYSIWYG and source editing,
 branches, history, trash, backlinks, search, local accounts and OIDC.
 
+[1.1.1]: https://github.com/bluefragmentt/plutoWiki/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/bluefragmentt/plutoWiki/compare/v1.0.0...v1.1.0

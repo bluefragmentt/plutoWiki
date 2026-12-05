@@ -22,7 +22,9 @@ export default function Brand({
       <img
         src={source}
         alt=""
-        className={`brand-logo ${className ?? ""}`}
+        className={`brand-logo ${
+          variant === "logo" ? "brand-logo-wide" : "brand-logo-mark"
+        } ${className ?? ""}`}
       />
     );
   }

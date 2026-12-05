@@ -415,7 +415,6 @@ export default function Sidebar({
             }}
             onClick={onNavigate}
           >
-            <span className="tree-chevron" />
             <span className="tree-icon">
               <FileIcon size={14} />
             </span>
