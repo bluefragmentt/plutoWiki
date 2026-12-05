@@ -14,6 +14,10 @@ version, and every five fixes bump the minor version.
   was copied from a checkout. The first run now attaches a git checkout from
   the repository, and `--source DIR` copies the code from a local checkout
   instead. The data directory is still never touched.
+- `update.sh` ran git as root inside the service-owned app directory, which git
+  rejected as dubious ownership, and treated a repository with no commits as
+  current. It now marks the app directory as a safe directory for its own
+  commands and only accepts a real commit as the running revision.
 
 ## [2.1.0] — 2026-12-05
 

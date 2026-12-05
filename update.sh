@@ -41,6 +41,14 @@ fail() {
   exit 1
 }
 
+# The app directory belongs to the service user, so root has to be told it is
+# safe; otherwise git refuses to run in it (dubious ownership).
+git_app() {
+  local real
+  real="$(cd "$APP_DIR" 2>/dev/null && pwd -P || printf '%s' "$APP_DIR")"
+  git -c safe.directory="$real" -C "$APP_DIR" "$@"
+}
+
 usage() {
   cat <<'USAGE'
 Update an installed PlutoWiki in place: fetch, rebuild, restart.
@@ -114,7 +122,7 @@ package_version() {
 }
 
 short_commit() {
-  git -C "$APP_DIR" rev-parse --short "$1" 2>/dev/null || printf '?'
+  git_app rev-parse --short "$1" 2>/dev/null || printf '?'
 }
 
 wait_for_health() {
@@ -159,17 +167,17 @@ finish() {
 }
 
 attach_checkout() {
-  say "No git checkout in $APP_DIR; attaching one from $REPO_URL"
-  git -C "$APP_DIR" init -q 2>/dev/null || fail "Could not initialise a git checkout in $APP_DIR."
-  if git -C "$APP_DIR" remote get-url origin >/dev/null 2>&1; then
-    git -C "$APP_DIR" remote set-url origin "$REPO_URL"
+  say "Attaching a git checkout in $APP_DIR from $REPO_URL"
+  git_app init -q 2>/dev/null || fail "Could not initialise a git checkout in $APP_DIR."
+  if git_app remote get-url origin >/dev/null 2>&1; then
+    git_app remote set-url origin "$REPO_URL"
   else
-    git -C "$APP_DIR" remote add origin "$REPO_URL"
+    git_app remote add origin "$REPO_URL" || fail "Could not add origin $REPO_URL to $APP_DIR/.git."
   fi
-  if ! git -C "$APP_DIR" fetch --depth 1 origin "$BRANCH"; then
+  if ! git_app fetch --depth 1 origin "$BRANCH"; then
     fail "Could not fetch origin/$BRANCH. Check the network and the remote (git -C $APP_DIR remote -v), set PLUTO_WIKI_REPO to another clone URL, or copy a checkout with --source DIR."
   fi
-  TARGET="$(git -C "$APP_DIR" rev-parse FETCH_HEAD)"
+  TARGET="$(git_app rev-parse FETCH_HEAD)"
 }
 
 sync_from_source() {
@@ -214,13 +222,14 @@ main() {
   fi
 
   if [ -d "$APP_DIR/.git" ]; then
-    CURRENT="$(git -C "$APP_DIR" rev-parse HEAD 2>/dev/null || true)"
+    # --verify keeps an empty repository from reporting "HEAD" as the revision.
+    CURRENT="$(git_app rev-parse --verify --quiet HEAD 2>/dev/null || true)"
   fi
 
   if [ "$ROLLBACK" -eq 1 ]; then
     [ -f "$STATE_FILE" ] || fail "No previous commit is recorded in $STATE_FILE."
     TARGET="$(cat "$STATE_FILE")"
-    git -C "$APP_DIR" cat-file -e "$TARGET^{commit}" 2>/dev/null ||
+    git_app cat-file -e "$TARGET^{commit}" 2>/dev/null ||
       fail "The previous commit $TARGET is no longer in this checkout. Run install.sh to reinstall the current code."
     if [ "$TARGET" = "$CURRENT" ]; then
       say "Already on commit $(short_commit "$TARGET") (v$CURRENT_VERSION)."
@@ -234,13 +243,13 @@ main() {
       exit 0
     fi
     say "Fetching origin/$BRANCH"
-    git -C "$APP_DIR" fetch --depth 1 origin "$BRANCH" ||
+    git_app fetch --depth 1 origin "$BRANCH" ||
       fail "Could not fetch origin/$BRANCH. Check the remote: git -C $APP_DIR remote -v"
-    TARGET="$(git -C "$APP_DIR" rev-parse FETCH_HEAD)"
+    TARGET="$(git_app rev-parse FETCH_HEAD)"
     if [ "$TARGET" = "$CURRENT" ]; then
       say "Up to date: v$CURRENT_VERSION ($(short_commit "$CURRENT"))"
     else
-      say "Update available: v$CURRENT_VERSION ($(short_commit "$CURRENT")) -> v$(git -C "$APP_DIR" cat-file -p "$TARGET:package.json" 2>/dev/null | awk -F'"' '/"version"/ { print $4; exit }') ($(short_commit "$TARGET"))"
+      say "Update available: v$CURRENT_VERSION ($(short_commit "$CURRENT")) -> v$(git_app cat-file -p "$TARGET:package.json" 2>/dev/null | awk -F'"' '/"version"/ { print $4; exit }') ($(short_commit "$TARGET"))"
     fi
     exit 0
   else
@@ -248,19 +257,19 @@ main() {
       attach_checkout
     else
       say "Fetching origin/$BRANCH"
-      git -C "$APP_DIR" fetch --depth 1 origin "$BRANCH" ||
+      git_app fetch --depth 1 origin "$BRANCH" ||
         fail "Could not fetch origin/$BRANCH. Check the remote: git -C $APP_DIR remote -v"
-      TARGET="$(git -C "$APP_DIR" rev-parse FETCH_HEAD)"
+      TARGET="$(git_app rev-parse FETCH_HEAD)"
       if [ "$TARGET" = "$CURRENT" ]; then
         say "Already up to date: v$CURRENT_VERSION ($(short_commit "$CURRENT"))"
         exit 0
       fi
-      say "Updating v$CURRENT_VERSION ($(short_commit "$CURRENT")) -> v$(git -C "$APP_DIR" cat-file -p "$TARGET:package.json" 2>/dev/null | awk -F'"' '/"version"/ { print $4; exit }') ($(short_commit "$TARGET"))"
+      say "Updating v$CURRENT_VERSION ($(short_commit "$CURRENT")) -> v$(git_app cat-file -p "$TARGET:package.json" 2>/dev/null | awk -F'"' '/"version"/ { print $4; exit }') ($(short_commit "$TARGET"))"
       printf '%s\n' "$CURRENT" >"$STATE_FILE"
     fi
   fi
 
-  git -C "$APP_DIR" reset --hard "$TARGET" >/dev/null
+  git_app reset --hard "$TARGET" >/dev/null
   build
   finish
 }
