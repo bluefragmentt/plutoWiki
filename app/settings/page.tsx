@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import pkg from "@/package.json";
 import SettingsPanel from "@/components/SettingsPanel";
 import { getSessionUser } from "@/lib/auth";
 import { getSettings } from "@/lib/config";
@@ -53,6 +54,7 @@ export default async function SettingsPage() {
       tokens={tokens}
       pages={pages.map((page) => ({ slug: page.slug, title: page.title }))}
       currentUserId={user.id}
+      version={pkg.version}
     />
   );
 }

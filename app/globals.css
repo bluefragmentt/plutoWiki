@@ -1794,6 +1794,13 @@ textarea {
   color: rgba(255, 255, 255, 0.72);
 }
 
+.settings-hero .settings-hero-chip.settings-hero-version {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.52);
+}
+
 .settings-group {
   margin-bottom: 26px;
 }

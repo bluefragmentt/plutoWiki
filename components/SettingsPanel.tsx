@@ -97,6 +97,7 @@ export default function SettingsPanel({
   tokens: initialTokens,
   pages,
   currentUserId,
+  version,
 }: {
   initial: Settings;
   hasSecret: boolean;
@@ -104,6 +105,7 @@ export default function SettingsPanel({
   tokens: ApiToken[];
   pages: { slug: string; title: string }[];
   currentUserId: string;
+  version: string;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<Settings>(initial);
@@ -275,6 +277,9 @@ export default function SettingsPanel({
                 </p>
                 <div className="settings-hero-meta">
                   <span className="settings-hero-chip">{form.site.name}</span>
+                  <span className="settings-hero-chip settings-hero-version">
+                    v{version}
+                  </span>
                   <span className="settings-hero-chip">
                     {form.access.publicAccess ? "Public reading" : "Private"}
                   </span>

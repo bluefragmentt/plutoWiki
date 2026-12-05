@@ -29,7 +29,6 @@ optional single sign-on.
 
 - [Features](#features)
 - [Quick start](#quick-start)
-- [Migrating from Docker](#migrating-from-docker)
 - [Where everything lives](#where-everything-lives)
 - [Configuration](#configuration)
 - [Signing in](#signing-in)
@@ -38,6 +37,7 @@ optional single sign-on.
 - [Backups](#backups)
 - [The API](#the-api)
 - [Updating](#updating)
+- [Versioning](#versioning)
 - [Deployment](#deployment)
 - [Local development](#local-development)
 - [Troubleshooting](#troubleshooting)
@@ -140,39 +140,6 @@ works in one of two ways:
 
 See [Local development](#local-development) if you would rather run the app
 without installing a service.
-
-## Migrating from Docker
-
-The Docker image kept everything in one `data` directory. `migrate-from-docker.sh`
-copies that data into the host install, so pages, history, uploads, accounts,
-settings and API tokens all carry over:
-
-```bash
-git clone https://github.com/bluefragmentt/plutoWiki.git
-cd plutoWiki
-sudo bash migrate-from-docker.sh
-```
-
-It stops and removes the `pluto-wiki` container, copies its data out, runs
-`install.sh` if the service is not installed yet, restores the data with the
-right ownership, carries `AUTH_URL` and `AUTH_SECRET` from the container into
-`/etc/pluto-wiki.env`, and starts the service on port 3000. Anything already in
-`/var/lib/plutowiki` is backed up to a `.pre-docker-<date>.tar.gz` next to it
-before it is replaced.
-
-If the container is gone and you only have a copy of the data, point the script
-at it instead:
-
-```bash
-sudo bash migrate-from-docker.sh --archive ~/pluto-data.tar.gz
-sudo bash migrate-from-docker.sh --from /srv/plutoWiki/data
-```
-
-Add `--dry-run` to see the plan without changing anything. The old data
-directory is left in place; keep it, and the printed backup, until you have
-signed in and checked that pages and images look right. A container with a
-different name can be given with `--container`, and `--keep-container` stops it
-without deleting it.
 
 ## Where everything lives
 
@@ -385,17 +352,26 @@ payloads and examples, recipes for agents, and safety notes.
 
 ## Updating
 
-Re-run the installer; it fetches `origin/main`, rebuilds, and restarts the
-service:
-
 ```bash
-git -C /opt/plutowiki/app pull --ff-only
-sudo bash /opt/plutowiki/app/install.sh
+sudo bash /opt/plutowiki/app/update.sh
 ```
 
-If you installed from your own checkout, `git pull` there and run
-`sudo bash install.sh` from it instead. Data in `/var/lib/plutowiki` and
-configuration in `/etc/pluto-wiki.env` are kept.
+The update script fetches `origin/main`, installs dependencies, rebuilds and
+restarts `pluto-wiki.service`. It never writes to `/var/lib/plutowiki` or
+`/etc/pluto-wiki.env`, so pages, history, uploads, accounts, settings and API
+tokens are untouched. When the checkout is already current it stops without
+rebuilding.
+
+`--check` reports the running and available version without changing anything,
+and `--rollback` rebuilds the commit that ran before the last update. If you
+installed from your own checkout, `git pull` there and run
+`sudo bash install.sh` from it instead.
+
+## Versioning
+
+Versions are `vMAJOR.MINOR`. A substantial feature or rework bumps the major
+version; every five fixes bump the minor version. Fixes ship as they land, so
+the count starts again after each minor release.
 
 ## Deployment
 

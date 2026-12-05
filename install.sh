@@ -188,7 +188,7 @@ cat <<SUMMARY
   Config        $ENV_FILE (AUTH_URL, AUTH_SECRET, SETUP_TOKEN)
   Service       systemctl status|restart|stop $SERVICE
   Logs          journalctl -u $SERVICE -f
-  Update        re-run this installer
+  Update        sudo bash $APP_DIR/update.sh
   Backup        tar czf wiki-backup.tar.gz -C $(dirname "$DATA_DIR") $(basename "$DATA_DIR")
 
 SUMMARY

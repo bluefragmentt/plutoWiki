@@ -1,18 +1,21 @@
 # Changelog
 
 All notable changes to PlutoWiki are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/).
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+Versions are `vMAJOR.MINOR`: a substantial feature or rework bumps the major
+version, and every five fixes bump the minor version.
+
+## [1.2.0] — 2026-12-05
 
 ### Added
 
-- `migrate-from-docker.sh` moves an existing Docker install onto the host
-  service: it copies the container data, installs the service when it is
-  missing, carries `AUTH_URL` and `AUTH_SECRET` across, backs up any data
-  already on the host, restores ownership and starts the service. `--dry-run`
-  shows the plan without changing anything.
+- `update.sh` updates the installed wiki in place: it fetches `origin/main`,
+  rebuilds and restarts the service, and never writes to the data directory or
+  the env file. It exits without a rebuild when the checkout is current, and
+  keeps the previous commit for `--rollback`.
+- Settings shows the running version next to the site name, so it is clear which
+  build a wiki is on.
 
 ## [1.1.1] — 2026-12-05
 
@@ -91,5 +94,6 @@ Visual fixes found by reviewing the new interface in a browser.
 First tagged release: flat-file Markdown pages, WYSIWYG and source editing,
 branches, history, trash, backlinks, search, local accounts and OIDC.
 
+[1.2.0]: https://github.com/bluefragmentt/plutoWiki/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/bluefragmentt/plutoWiki/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/bluefragmentt/plutoWiki/compare/v1.0.0...v1.1.0
