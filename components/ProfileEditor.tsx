@@ -102,12 +102,14 @@ export default function ProfileEditor({
               Remove photo
             </button>
           )}
-          <span className="profile-hint">PNG, JPG or WebP up to 8 MB.</span>
+          <span className="profile-hint">
+            PNG, JPG, GIF or WebP up to 8 MB. Cropped to a small square.
+          </span>
         </div>
         <input
           ref={fileInput}
           type="file"
-          accept="image/*"
+          accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
           hidden
           onChange={(event) => {
             const file = event.target.files?.[0];

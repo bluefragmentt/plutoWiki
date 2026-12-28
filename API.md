@@ -95,7 +95,7 @@ curl -sS "$PLUTO_URL/api/admin" -H "authorization: Bearer $PLUTO_TOKEN"
 | Content type | `application/json` for JSON bodies (not enforced, but expected) |
 | Page size | Markdown up to 5,000,000 characters |
 | Newlines | One trailing newline is added to saved Markdown |
-| Image size | 8 MB; `png`, `jpg`, `gif`, `webp`, `svg`, `avif`, `ico` |
+| Image size | 8 MB; `png`, `jpg`, `gif`, `webp`, `svg`, `avif`, `ico`. Avatars: `png`, `jpg`, `gif`, `webp`, `avif` only |
 | Success shape | `{"ok":true, …}` plus the affected object |
 | Slug | No `.md`, `/` for branches, no `.` or `..` segments |
 | Tags | Either `["guides"]` or `"guides, ops"` |
@@ -279,7 +279,8 @@ within its branch (`ops/runbook` → `ops/on-call`).
 optional `kind` (`page`, the default, `branding` or `avatar`) → `201`
 `{"ok":true,"url":"/media/pages/1735900000000-screenshot.png"}`.
 Only images up to 8 MB are accepted. Reference the returned URL from Markdown
-as `/media/pages/…`.
+as `/media/pages/…`. Avatars are center-cropped to a 256×256 square and stored
+as WebP under `/media/avatars/…`; SVG is rejected for them.
 
 ```bash
 curl -sS -X POST "$PLUTO_URL/api/admin/uploads" \
@@ -513,4 +514,5 @@ first.
 
 **Uploads return `400 Unsupported image type`.** Only the image types listed in
 [Conventions](#conventions) are accepted; convert the file or upload it through
-the editor, which applies the same rules.
+the editor, which applies the same rules. Avatars also reject SVG and files that
+cannot be read as raster images.

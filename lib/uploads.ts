@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
 import { assertInsideData, BRANDING_DIR, PAGE_MEDIA_DIR } from "./paths";
 
 const MIME: Record<string, string> = {
@@ -83,6 +84,37 @@ const IMAGE_EXT: Record<string, string> = {
   "image/vnd.microsoft.icon": "ico",
 };
 
+/** Avatars are square and small, so every page can show them cheaply. */
+export const AVATAR_SIZE = 256;
+
+/** SVG is left out: opening an SVG directly can run the script inside it. */
+const AVATAR_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+]);
+
+/** Crop the middle square, scale it down and store it as a small WebP. */
+async function saveAvatar(file: File, base: string): Promise<string> {
+  if (!AVATAR_TYPES.has(file.type)) {
+    throw new UploadError("Avatars must be PNG, JPG, GIF, WebP or AVIF images");
+  }
+  let bytes: Buffer;
+  try {
+    const input = Buffer.from(await file.arrayBuffer());
+    bytes = await sharp(input, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: "cover", position: "centre" })
+      .webp({ quality: 82 })
+      .toBuffer();
+  } catch {
+    throw new UploadError("That file could not be read as an image");
+  }
+  return saveUpload(`avatars/${Date.now()}-${base}.webp`, bytes);
+}
+
 /** Validate and store an uploaded image, returning its `/media/...` URL. */
 export async function saveImageUpload(
   file: unknown,
@@ -92,9 +124,6 @@ export async function saveImageUpload(
   if (file.size > MAX_IMAGE_BYTES) {
     throw new UploadError("Images must be 8 MB or smaller");
   }
-  const ext = IMAGE_EXT[file.type];
-  if (!ext) throw new UploadError("Unsupported image type");
-
   const base =
     (file.name || "image")
       .replace(/\.[^.]+$/, "")
@@ -102,8 +131,12 @@ export async function saveImageUpload(
       .replace(/[^a-z0-9-_]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 60) || "image";
-  const folder =
-    kind === "branding" ? "branding" : kind === "avatar" ? "avatars" : "pages";
+  if (kind === "avatar") return saveAvatar(file, base);
+
+  const ext = IMAGE_EXT[file.type];
+  if (!ext) throw new UploadError("Unsupported image type");
+
+  const folder = kind === "branding" ? "branding" : "pages";
   const name = `${Date.now()}-${base}.${ext}`;
   const bytes = new Uint8Array(await file.arrayBuffer());
   return saveUpload(`${folder}/${name}`, bytes);

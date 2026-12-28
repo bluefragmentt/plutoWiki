@@ -6,6 +6,19 @@ All notable changes to PlutoWiki are recorded here. The format follows
 Versions are `vMAJOR.MINOR`: a substantial feature or rework bumps the major
 version, and every five fixes bump the minor version.
 
+## [Unreleased]
+
+### Security
+
+- Avatar uploads no longer accept SVG, and an SVG left in the avatars folder is
+  no longer served. An SVG opened directly from `/media` can run script in the
+  wiki's origin.
+
+### Changed
+
+- Avatar uploads are center-cropped to a 256×256 WebP instead of being stored
+  and served as uploaded, up to 8 MB.
+
 ## [4.0.0] — 2026-12-05
 
 ### Added

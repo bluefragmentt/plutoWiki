@@ -16,6 +16,10 @@ export async function GET(
 ) {
   const segments = (await params).path;
   const relative = segments.join("/");
+  // Avatars are never SVG; refuse any uploaded earlier so it cannot run.
+  if (relative.startsWith("avatars/") && /\.svg$/i.test(relative)) {
+    return new Response("Not found", { status: 404 });
+  }
   if (isBrandingPath(relative)) {
     const file = await readUpload(relative);
     if (!file) return new Response("Not found", { status: 404 });
