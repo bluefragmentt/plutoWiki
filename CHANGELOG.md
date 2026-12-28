@@ -3,13 +3,18 @@
 All notable changes to PlutoWiki are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Versions are `vMAJOR.MINOR`: a substantial feature or rework bumps the major
-version, and every five fixes bump the minor version.
+Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`: a breaking change
+bumps the major version, a new feature bumps the minor version, and a fix bumps
+the patch version. Every change ships with a version bump and an entry here.
 
-## [Unreleased]
+## [4.1.0] — 2026-12-28
 
 ### Added
 
+- The wiki checks for a newer release in the background when the server starts
+  and every six hours after that. When one is available, the **Updates** tile
+  in Settings shows a badge with the new version, so there is no need to open
+  the page to know an update is waiting.
 - **Updates in Settings.** **Settings → Updates** shows the running version,
   checks the repository for a newer release, and can update or roll back the
   wiki from the browser without a terminal. A small root-side helper, installed
@@ -30,6 +35,8 @@ version, and every five fixes bump the minor version.
 
 ### Changed
 
+- Versioning now follows semantic versioning (`MAJOR.MINOR.PATCH`) instead of
+  the project's earlier custom cadence.
 - Avatar uploads are center-cropped to a 256×256 WebP instead of being stored
   and served as uploaded, up to 8 MB.
 

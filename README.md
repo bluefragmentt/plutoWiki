@@ -363,6 +363,10 @@ shows its progress and last output. Updates never write to `/var/lib/plutowiki`
 or `/etc/pluto-wiki.env`, so pages, history, uploads, accounts, settings and API
 tokens are untouched.
 
+While the wiki runs, it asks the helper for a check shortly after startup and
+every six hours after that. When a newer release exists, the **Updates** tile
+on the Settings overview shows a badge with its version.
+
 Installs made before the web updater existed need a terminal run to add it,
 after which updates work from Settings:
 
@@ -391,12 +395,15 @@ sudo bash /opt/plutowiki/app/update.sh --source ~/plutoWiki
 
 ## Versioning
 
-Versions are `vMAJOR.MINOR`. A substantial feature or rework bumps the major
-version; every five fixes bump the minor version. Fixes ship as they land, so
-the count starts again after each minor release.
+Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`:
 
-The current series starts at 2.0 with the host install and interface overhaul;
-the fixes released as 1.1.1 moved it to 2.1.
+- a breaking change bumps `MAJOR`;
+- a new feature bumps `MINOR`;
+- a bug fix or small change bumps `PATCH`.
+
+Every change bumps the version and adds an entry to [CHANGELOG.md](CHANGELOG.md)
+in the same commit, so the running version always matches the code. The version
+in `package.json` is shown in Settings and compared by the update check.
 
 ## Deployment
 

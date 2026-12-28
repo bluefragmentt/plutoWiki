@@ -129,7 +129,6 @@ export default function SettingsPanel({
   }, []);
 
   useEffect(() => {
-    if (category !== "updates") return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -145,15 +144,15 @@ export default function SettingsPanel({
         } else {
           setUpdateInfo(data);
           setUpdateError("");
-          const active =
-            Boolean(data.pending) || data.status?.state === "running";
-          if (active) timer = setTimeout(() => void load(), 1500);
         }
         setUpdateOffline(false);
+        const active =
+          Boolean(data.pending) || data.status?.state === "running";
+        timer = setTimeout(() => void load(), active ? 1500 : 60000);
       } catch {
         if (cancelled) return;
         setUpdateOffline(true);
-        timer = setTimeout(() => void load(), 2000);
+        timer = setTimeout(() => void load(), 4000);
       }
     }
 
@@ -337,6 +336,12 @@ export default function SettingsPanel({
   const updateBusy = updateRequesting || updateRunning || updateOffline;
   const updateIsCheck =
     (updatePending?.action ?? updateStatus?.action) === "check";
+  const updateBadge = Boolean(
+    updateInfo?.installed && updateInfo.status?.updateAvailable === true,
+  );
+  const updateBadgeText = updateInfo?.status?.availableVersion
+    ? `v${updateInfo.status.availableVersion} available`
+    : "Update available";
 
   return (
     <div className="settings-page">
@@ -396,6 +401,9 @@ export default function SettingsPanel({
                     <span className="tile-body">
                       <span className="tile-name">{label}</span>
                       <span className="tile-desc">{description}</span>
+                      {id === "updates" && updateBadge && (
+                        <span className="tile-badge">{updateBadgeText}</span>
+                      )}
                     </span>
                   </button>
                 ))}

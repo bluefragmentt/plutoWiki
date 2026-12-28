@@ -33,6 +33,10 @@ const STATUS_FILE = path.join(CONFIG_DIR, "update-status.json");
 const ACTIONS: UpdateAction[] = ["check", "update", "rollback"];
 /** A request file younger than this means the helper has not taken it yet. */
 const PENDING_AGE_MS = 30_000;
+/** How often the server asks the helper for a background update check. */
+export const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const AUTO_CHECK_START_DELAY_MS = 15_000;
+let autoCheckStarted = false;
 
 export function isUpdateAction(value: unknown): value is UpdateAction {
   return typeof value === "string" && (ACTIONS as string[]).includes(value);
@@ -124,4 +128,49 @@ export async function requestUpdate(
   await fs.writeFile(tmp, payload, { encoding: "utf8", mode: 0o644 });
   await fs.rename(tmp, REQUEST_FILE);
   return { ok: true };
+}
+
+/** Delay before the first background check, based on the last recorded run. */
+async function waitBeforeFirstCheck(): Promise<number> {
+  try {
+    if (!(await updaterInstalled())) return AUTO_CHECK_INTERVAL_MS;
+    const status = await readUpdateStatus();
+    if (!status || status.state === "running") return AUTO_CHECK_START_DELAY_MS;
+    const finished = status.finishedAt
+      ? new Date(status.finishedAt).getTime()
+      : NaN;
+    if (!Number.isFinite(finished)) return AUTO_CHECK_START_DELAY_MS;
+    return Math.max(60_000, AUTO_CHECK_INTERVAL_MS - (Date.now() - finished));
+  } catch {
+    return AUTO_CHECK_INTERVAL_MS;
+  }
+}
+
+async function runAutoCheck(): Promise<void> {
+  try {
+    if (!(await updaterInstalled())) return;
+    if (await readPendingUpdate()) return;
+    const status = await readUpdateStatus();
+    if (status?.state === "running") return;
+    await requestUpdate("check", "auto");
+  } catch {
+    // A background check is best effort; the Updates page can still check.
+  }
+}
+
+/**
+ * Asks the host helper to check for a newer release shortly after boot and
+ * every six hours after that. Results land in the shared status file that
+ * Settings reads, so the Updates tile can show a badge without opening it.
+ */
+export function startAutoCheck(): void {
+  if (autoCheckStarted) return;
+  autoCheckStarted = true;
+  const schedule = (delay: number) => {
+    const timer = setTimeout(() => {
+      void runAutoCheck().finally(() => schedule(AUTO_CHECK_INTERVAL_MS));
+    }, delay);
+    if (typeof timer.unref === "function") timer.unref();
+  };
+  void waitBeforeFirstCheck().then(schedule);
 }
