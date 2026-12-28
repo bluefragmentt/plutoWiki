@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import type { ApiToken, SafeUser, Settings } from "@/lib/types";
 import Avatar from "./Avatar";
 import { ColorField, ImageField } from "./FormFields";
-import { ImageIcon, ShieldIcon, UsersIcon } from "./icons";
+import { ImageIcon, RefreshIcon, ShieldIcon, UsersIcon } from "./icons";
 
 type SectionId =
   | "branding"
@@ -16,9 +16,33 @@ type SectionId =
   | "access"
   | "sso"
   | "users"
-  | "api";
+  | "api"
+  | "update";
 
-type CategoryId = "site" | "access" | "users";
+type CategoryId = "site" | "access" | "users" | "updates";
+
+type UpdateAction = "check" | "update" | "rollback";
+
+type UpdateStatus = {
+  action: UpdateAction;
+  state: "running" | "success" | "error";
+  message: string;
+  currentVersion: string | null;
+  currentCommit: string | null;
+  availableVersion: string | null;
+  availableCommit: string | null;
+  updateAvailable: boolean | null;
+  startedAt: string;
+  finishedAt: string | null;
+  log: string[];
+};
+
+type UpdateInfo = {
+  installed: boolean;
+  currentVersion: string;
+  status: UpdateStatus | null;
+  pending: { action: UpdateAction; requestedAt: string } | null;
+};
 
 function shortDate(value: string | null): string {
   if (!value) return "—";
@@ -54,6 +78,13 @@ const CATEGORIES: {
     Icon: UsersIcon,
     sections: ["users", "api"],
   },
+  {
+    id: "updates",
+    label: "Updates",
+    description: "Version, update checks and rollback",
+    Icon: RefreshIcon,
+    sections: ["update"],
+  },
 ];
 
 export default function SettingsPanel({
@@ -87,10 +118,51 @@ export default function SettingsPanel({
   const [tokenName, setTokenName] = useState("");
   const [newToken, setNewToken] = useState("");
   const [tokenError, setTokenError] = useState("");
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateOffline, setUpdateOffline] = useState(false);
+  const [updateError, setUpdateError] = useState("");
+  const [updateRequesting, setUpdateRequesting] = useState(false);
+  const [updatePoll, setUpdatePoll] = useState(0);
 
   useEffect(() => {
     setOrigin(window.location.origin);
   }, []);
+
+  useEffect(() => {
+    if (category !== "updates") return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    async function load() {
+      try {
+        const res = await fetch("/api/update", { cache: "no-store" });
+        const data = (await res.json().catch(() => ({}))) as UpdateInfo & {
+          error?: string;
+        };
+        if (cancelled) return;
+        if (!res.ok || typeof data.installed !== "boolean") {
+          setUpdateError(data.error || "Could not read the update status");
+        } else {
+          setUpdateInfo(data);
+          setUpdateError("");
+          const active =
+            Boolean(data.pending) || data.status?.state === "running";
+          if (active) timer = setTimeout(() => void load(), 1500);
+        }
+        setUpdateOffline(false);
+      } catch {
+        if (cancelled) return;
+        setUpdateOffline(true);
+        timer = setTimeout(() => void load(), 2000);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [category, updatePoll]);
 
   function update(sectionName: keyof Settings, patch: Record<string, unknown>) {
     setForm((previous) => ({
@@ -209,8 +281,62 @@ export default function SettingsPanel({
     setTokens((previous) => previous.filter((token) => token.id !== id));
   }
 
+  async function runUpdate(action: UpdateAction) {
+    if (updateRequesting) return;
+    if (
+      action === "update" &&
+      !window.confirm(
+        "Update PlutoWiki? It fetches the latest version, rebuilds the site and restarts it. Pages, uploads and settings are not touched. The site may be unavailable for a minute or two.",
+      )
+    ) {
+      return;
+    }
+    if (
+      action === "rollback" &&
+      !window.confirm(
+        "Roll back to the version that ran before the last update? The site rebuilds and restarts. Pages, uploads and settings are not touched.",
+      )
+    ) {
+      return;
+    }
+    setUpdateRequesting(true);
+    setUpdateError("");
+    try {
+      const res = await fetch("/api/update", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!res.ok) {
+        setUpdateError(data.error || "Could not start the update");
+        return;
+      }
+      setUpdateInfo((previous) =>
+        previous
+          ? { ...previous, pending: { action, requestedAt: new Date().toISOString() } }
+          : previous,
+      );
+      setUpdateOffline(false);
+      setUpdatePoll((count) => count + 1);
+    } catch {
+      setUpdateError("Could not start the update");
+    } finally {
+      setUpdateRequesting(false);
+    }
+  }
+
   const active = CATEGORIES.find((entry) => entry.id === category);
   const visible = active?.sections ?? [];
+  const updateStatus = updateInfo?.status ?? null;
+  const updatePending = updateInfo?.pending ?? null;
+  const updateRunning =
+    Boolean(updatePending) || updateStatus?.state === "running";
+  const updateBusy = updateRequesting || updateRunning || updateOffline;
+  const updateIsCheck =
+    (updatePending?.action ?? updateStatus?.action) === "check";
 
   return (
     <div className="settings-page">
@@ -758,6 +884,193 @@ export default function SettingsPanel({
                     </table>
                     {tokenError && (
                       <p className="error-text">{tokenError}</p>
+                    )}
+                  </div>
+                )}
+
+                {visible.includes("update") && (
+                  <div className="settings-card update-card">
+                    <h3 className="settings-card-title">Updates</h3>
+                    {!updateInfo ? (
+                      <p>
+                        {updateOffline
+                          ? "Waiting for the wiki to answer…"
+                          : "Reading the update status…"}
+                      </p>
+                    ) : !updateInfo.installed ? (
+                      <>
+                        <p>
+                          This wiki cannot update itself from Settings yet. Web
+                          updates use a small updater that the host installer
+                          adds.
+                        </p>
+                        <p>
+                          On the installed wiki, run this in a terminal, then
+                          reload this page:
+                        </p>
+                        <pre className="update-log">
+                          sudo bash /opt/plutowiki/app/update.sh
+                        </pre>
+                        <p>
+                          If the message stays after that, run the same command
+                          once more: the first run downloads the new script, and
+                          the second run adds the updater. After that, update
+                          checks, updates and rollbacks work from this page.
+                          Pages, uploads, accounts and settings are never
+                          touched by an update.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="update-current">
+                          <span>
+                            Running <strong>v{updateInfo.currentVersion || version}</strong>
+                          </span>
+                          {updateStatus?.currentCommit && (
+                            <code>{updateStatus.currentCommit}</code>
+                          )}
+                        </p>
+                        <p>
+                          Updates fetch the latest version from the repository,
+                          install its dependencies, rebuild the site and
+                          restart it. Pages, uploads, accounts and settings are
+                          kept.
+                        </p>
+
+                        {updateOffline && (
+                          <div className="update-status">
+                            <p>The wiki is restarting and will answer again shortly.</p>
+                            <p>This page reconnects by itself.</p>
+                          </div>
+                        )}
+
+                        {!updateOffline && updateRunning && (
+                          <div className="update-status">
+                            <p>
+                              {updatePending &&
+                              updateStatus?.state !== "running"
+                                ? "Request queued…"
+                                : updateStatus?.message || "Working…"}
+                            </p>
+                            <p>
+                              {updateIsCheck
+                                ? "This only reads the repository and changes nothing."
+                                : "This takes a few minutes. The wiki comes back on its own when it is done."}
+                            </p>
+                          </div>
+                        )}
+
+                        {!updateOffline && !updateRunning && updateStatus && (
+                          <div
+                            className={`update-status${
+                              updateStatus.state === "error"
+                                ? " update-status-error"
+                                : updateStatus.action === "check" &&
+                                    updateStatus.updateAvailable === false
+                                  ? " update-status-success"
+                                  : updateStatus.action !== "check" &&
+                                      updateStatus.state === "success"
+                                    ? " update-status-success"
+                                    : ""
+                            }`}
+                          >
+                            {updateStatus.state === "error" ? (
+                              <>
+                                <p>{updateStatus.message}</p>
+                                <p>
+                                  The wiki data was not changed. Check the output
+                                  below, or run the updater in a terminal.
+                                </p>
+                              </>
+                            ) : updateStatus.action === "check" ? (
+                              updateStatus.updateAvailable ? (
+                                <>
+                                  <p>
+                                    Update available:{" "}
+                                    <strong>
+                                      v{updateStatus.availableVersion}
+                                    </strong>
+                                    {updateStatus.availableCommit
+                                      ? ` (${updateStatus.availableCommit})`
+                                      : ""}
+                                    .
+                                  </p>
+                                  <p>
+                                    Running v{updateStatus.currentVersion}. Press
+                                    Update now to install it.
+                                  </p>
+                                </>
+                              ) : updateStatus.updateAvailable === false ? (
+                                <p>
+                                  This wiki is up to date on v
+                                  {updateStatus.currentVersion}.
+                                </p>
+                              ) : (
+                                <p>{updateStatus.message}</p>
+                              )
+                            ) : (
+                              <>
+                                <p>{updateStatus.message}</p>
+                                {updateStatus.state === "success" && (
+                                  <p>
+                                    Reload the page to use it.
+                                    <button
+                                      type="button"
+                                      className="btn"
+                                      onClick={() => window.location.reload()}
+                                    >
+                                      Reload
+                                    </button>
+                                  </p>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="update-actions">
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => void runUpdate("check")}
+                            disabled={updateBusy}
+                          >
+                            Check for updates
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => void runUpdate("update")}
+                            disabled={updateBusy}
+                          >
+                            Update now
+                          </button>
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => void runUpdate("rollback")}
+                            disabled={updateBusy}
+                          >
+                            Roll back
+                          </button>
+                        </div>
+                        {updateError && (
+                          <p className="error-text">{updateError}</p>
+                        )}
+                        <p className="field-hint">
+                          Update now installs the latest version even when no
+                          check was run. Roll back rebuilds the version that ran
+                          before the last update.
+                        </p>
+                        {updateStatus && updateStatus.log.length > 0 && (
+                          <details className="update-log-wrap">
+                            <summary>Last output</summary>
+                            <pre className="update-log">
+                              {updateStatus.log.join("\n")}
+                            </pre>
+                          </details>
+                        )}
+                      </>
                     )}
                   </div>
                 )}

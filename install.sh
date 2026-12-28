@@ -163,6 +163,11 @@ systemctl daemon-reload
 systemctl enable "$SERVICE" >/dev/null 2>&1
 systemctl restart "$SERVICE"
 
+step "Installing the web updater"
+PLUTO_WIKI_APP="$APP_DIR" PLUTO_WIKI_DATA="$DATA_DIR" \
+  PLUTO_WIKI_SERVICE="$SERVICE" PLUTO_WIKI_USER="$SERVICE_USER" \
+  PLUTO_WIKI_PORT="$PORT" bash "$APP_DIR/deploy/install-updater.sh"
+
 step "Waiting for the server on port $PORT"
 ready=0
 for _ in $(seq 1 60); do
@@ -188,7 +193,7 @@ cat <<SUMMARY
   Config        $ENV_FILE (AUTH_URL, AUTH_SECRET, SETUP_TOKEN)
   Service       systemctl status|restart|stop $SERVICE
   Logs          journalctl -u $SERVICE -f
-  Update        sudo bash $APP_DIR/update.sh
+  Update        Settings → Updates in the browser, or sudo bash $APP_DIR/update.sh
   Backup        tar czf wiki-backup.tar.gz -C $(dirname "$DATA_DIR") $(basename "$DATA_DIR")
 
 SUMMARY

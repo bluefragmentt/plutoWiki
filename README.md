@@ -355,14 +355,27 @@ payloads and examples, recipes for agents, and safety notes.
 
 ## Updating
 
+Open **Settings → Updates** as an admin. The page shows the running version,
+checks for a newer release, and can update or roll back the wiki from the
+browser. A small root-side helper, installed by `install.sh` and `update.sh`,
+does the fetch, rebuild and service restart in the background, and the page
+shows its progress and last output. Updates never write to `/var/lib/plutowiki`
+or `/etc/pluto-wiki.env`, so pages, history, uploads, accounts, settings and API
+tokens are untouched.
+
+Installs made before the web updater existed need a terminal run to add it,
+after which updates work from Settings:
+
 ```bash
 sudo bash /opt/plutowiki/app/update.sh
 ```
 
-The update script fetches `origin/main`, installs dependencies, rebuilds and
-restarts `pluto-wiki.service`. It never writes to `/var/lib/plutowiki` or
-`/etc/pluto-wiki.env`, so pages, history, uploads, accounts, settings and API
-tokens are untouched. When the checkout is already current it stops without
+Run the same command once more if **Settings → Updates** still says the updater
+is missing: the first run downloads the new script, the second run installs the
+updater (or re-run `install.sh`). The same command still works for updates from
+a terminal. It fetches
+`origin/main`, installs dependencies, rebuilds and restarts
+`pluto-wiki.service`. When the checkout is already current it stops without
 rebuilding.
 
 `--check` reports the running and available version without changing anything,

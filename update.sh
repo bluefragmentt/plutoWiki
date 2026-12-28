@@ -155,7 +155,26 @@ build() {
   fi
 }
 
+service_data_dir() {
+  local dir
+  dir="$(systemctl show -p Environment "$SERVICE" 2>/dev/null |
+    sed -n 's/^Environment=//p' | tr ' ' '\n' |
+    sed -n 's/^DATA_DIR=//p' | head -n 1)"
+  printf '%s' "${dir:-/var/lib/plutowiki}"
+}
+
+install_updater() {
+  local script="$APP_DIR/deploy/install-updater.sh"
+  [ -f "$script" ] || return 0
+  say "Installing the web updater"
+  PLUTO_WIKI_APP="$APP_DIR" PLUTO_WIKI_DATA="$(service_data_dir)" \
+    PLUTO_WIKI_SERVICE="$SERVICE" PLUTO_WIKI_USER="$SERVICE_USER" \
+    PLUTO_WIKI_PORT="$PORT" bash "$script" ||
+    warn "Could not install the web updater; terminal updates still work."
+}
+
 finish() {
+  install_updater
   say "Restarting $SERVICE"
   systemctl restart "$SERVICE"
   wait_for_health
@@ -233,6 +252,7 @@ main() {
       fail "The previous commit $TARGET is no longer in this checkout. Run install.sh to reinstall the current code."
     if [ "$TARGET" = "$CURRENT" ]; then
       say "Already on commit $(short_commit "$TARGET") (v$CURRENT_VERSION)."
+      install_updater
       exit 0
     fi
     say "Rolling back v$CURRENT_VERSION ($(short_commit "$CURRENT")) to $(short_commit "$TARGET")"
@@ -262,6 +282,7 @@ main() {
       TARGET="$(git_app rev-parse FETCH_HEAD)"
       if [ "$TARGET" = "$CURRENT" ]; then
         say "Already up to date: v$CURRENT_VERSION ($(short_commit "$CURRENT"))"
+        install_updater
         exit 0
       fi
       say "Updating v$CURRENT_VERSION ($(short_commit "$CURRENT")) -> v$(git_app cat-file -p "$TARGET:package.json" 2>/dev/null | awk -F'"' '/"version"/ { print $4; exit }') ($(short_commit "$TARGET"))"

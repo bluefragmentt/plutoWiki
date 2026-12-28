@@ -10,6 +10,14 @@ version, and every five fixes bump the minor version.
 
 ### Added
 
+- **Updates in Settings.** **Settings → Updates** shows the running version,
+  checks the repository for a newer release, and can update or roll back the
+  wiki from the browser without a terminal. A small root-side helper, installed
+  by `install.sh` and `update.sh`, fetches the code, rebuilds and restarts the
+  service, and writes progress and the last output for the page to show. Pages,
+  uploads, accounts and settings are never touched. Existing installs get the
+  helper by running `sudo bash /opt/plutowiki/app/update.sh` once or twice, or
+  by re-running `install.sh`.
 - A **+ New page** button on a branch page creates a page in that branch and
   opens it in the editor. It sits beside the page list and next to the
   "No pages in this branch yet." message.
