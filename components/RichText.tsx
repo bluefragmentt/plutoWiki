@@ -18,6 +18,7 @@ import { CALLOUT_LABELS, EDITOR_CALLOUTS } from "@/lib/callout-types";
 import { applyCallout, Callout } from "@/lib/tiptap-callout";
 import type { PageTreeNode } from "@/lib/types";
 import { BranchIcon, FileIcon, SearchIcon } from "./icons";
+import BadgeBuilder, { type BadgeInsert } from "./BadgeBuilder";
 
 function LinkGlyph() {
   return (
@@ -82,6 +83,7 @@ const RichText = forwardRef<
   const [, force] = useReducer((value: number) => value + 1, 0);
   const fileInput = useRef<HTMLInputElement>(null);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [badgeOpen, setBadgeOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [linkEditing, setLinkEditing] = useState(false);
   const [linkQuery, setLinkQuery] = useState("");
@@ -215,6 +217,19 @@ const RichText = forwardRef<
     setLinkOpen(false);
   }
 
+  function insertBadge(badge: BadgeInsert) {
+    if (!editor) return;
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: "image",
+        attrs: { src: badge.url, alt: badge.alt, title: null },
+      })
+      .run();
+    setBadgeOpen(false);
+  }
+
   const linkSearch = linkQuery.trim().toLowerCase();
   const linkMatches = (linkTargets ?? []).filter(
     (target) =>
@@ -279,6 +294,9 @@ const RichText = forwardRef<
         {toolButton("Link", "Add link", Boolean(editor?.isActive("link")), () =>
           openLinkDialog(),
         )}
+        {toolButton("Badge", "Insert badge", badgeOpen, () =>
+          setBadgeOpen(true),
+        )}
         {toolButton("Image", "Upload image", false, () => fileInput.current?.click())}
         {toolButton("Table", "Insert table", false, () =>
           chain()?.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
@@ -302,6 +320,12 @@ const RichText = forwardRef<
       <div className="rich-text">
         <EditorContent editor={editor} />
       </div>
+      {badgeOpen && (
+        <BadgeBuilder
+          onInsert={insertBadge}
+          onClose={() => setBadgeOpen(false)}
+        />
+      )}
       {linkOpen && (
         <div className="modal-backdrop" onClick={() => setLinkOpen(false)}>
           <div

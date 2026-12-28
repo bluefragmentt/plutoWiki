@@ -7,6 +7,15 @@ Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`: a breaking change
 bumps the major version, a new feature bumps the minor version, and a fix bumps
 the patch version. Every change ships with a version bump and an entry here.
 
+## [4.2.0] — 2026-12-28
+
+### Added
+
+- The rich text editor toolbar has a **Badge** button that builds a shields.io
+  static badge: label, message, colours, style, logo and alt text. It shows a
+  live preview and the Markdown it will insert, then adds the badge at the
+  cursor in the page.
+
 ## [4.1.0] — 2026-12-28
 
 ### Added

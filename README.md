@@ -59,6 +59,9 @@ optional single sign-on.
   The editor has toolbar buttons for them too.
 - **Images** — upload from the editor; files are stored under
   `data/uploads/pages` and served from `/media/...`.
+- **Badges** — the **Badge** button in the editor toolbar builds a shields.io
+  static badge from a label, message, colours, style, logo and alt text. It
+  shows a live preview and the Markdown, then inserts it at the cursor.
 
 **Organising**
 
