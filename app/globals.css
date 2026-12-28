@@ -2729,6 +2729,22 @@ textarea {
   max-width: 760px;
 }
 
+.branch-pages-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.branch-pages-head .empty-text {
+  margin: 0;
+}
+
+.branch-pages-head .btn {
+  margin-left: auto;
+}
+
 .branch-pages ul {
   display: flex;
   flex-direction: column;

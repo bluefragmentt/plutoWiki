@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BranchDescription from "@/components/BranchDescription";
+import BranchNewPage from "@/components/BranchNewPage";
 import { getSessionUser } from "@/lib/auth";
 import { readBranchDescription } from "@/lib/branches";
 import { listPages, pathKind } from "@/lib/pages";
@@ -68,9 +69,13 @@ export default async function BranchPage({
       />
 
       <div className="branch-pages">
-        {inBranch.length === 0 ? (
-          <p className="empty-text">No pages in this branch yet.</p>
-        ) : (
+        <div className="branch-pages-head">
+          {inBranch.length === 0 && (
+            <p className="empty-text">No pages in this branch yet.</p>
+          )}
+          {user && <BranchNewPage branch={branchPath} />}
+        </div>
+        {inBranch.length > 0 && (
           <ul>
             {inBranch.map((page) => (
               <li key={page.slug}>

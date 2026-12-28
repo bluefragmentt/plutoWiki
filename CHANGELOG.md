@@ -8,6 +8,12 @@ version, and every five fixes bump the minor version.
 
 ## [Unreleased]
 
+### Added
+
+- A **+ New page** button on a branch page creates a page in that branch and
+  opens it in the editor. It sits beside the page list and next to the
+  "No pages in this branch yet." message.
+
 ### Security
 
 - Avatar uploads no longer accept SVG, and an SVG left in the avatars folder is
