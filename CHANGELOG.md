@@ -7,6 +7,15 @@ Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`: a breaking change
 bumps the major version, a new feature bumps the minor version, and a fix bumps
 the patch version. Every change ships with a version bump and an entry here.
 
+## [4.2.1] — 2026-12-30
+
+### Changed
+
+- Simplified the **Badge** builder and its insertion code. Badge colours now
+  come only from the colour pickers, the badge URL drops colour parameters it
+  does not use, and the badge is inserted with the same image command as image
+  uploads.
+
 ## [4.2.0] — 2026-12-28
 
 ### Added

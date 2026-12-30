@@ -14,18 +14,18 @@ export const BADGE_STYLES: { id: BadgeStyle; label: string }[] = [
 ];
 
 export type BadgeOptions = {
-  /** Left-hand text. May be empty for a one-sided badge. */
+  /** Left-hand text. Empty gives a one-sided badge. */
   label: string;
-  /** Right-hand text. Required. */
+  /** Right-hand text. */
   message: string;
-  /** Right-hand background colour, hex with or without `#`, or a named colour. */
+  /** Right-hand background colour from the colour picker (`#rrggbb`). */
   color: string;
-  /** Left-hand background colour. */
+  /** Left-hand background colour from the colour picker (`#rrggbb`). */
   labelColor: string;
   style: BadgeStyle;
   /** Simple Icons slug, for example `github`. */
   logo: string;
-  /** Logo colour (`#rrggbb`). Empty leaves the logo in its brand colour. */
+  /** Logo colour from the colour picker (`#rrggbb`). Empty leaves the logo in its brand colour. */
   logoColor: string;
   /** Alt text. Empty uses "label: message". */
   alt: string;
@@ -44,9 +44,9 @@ export const DEFAULT_BADGE: BadgeOptions = {
 
 /**
  * Shields.io static badge escaping: `-` becomes `--`, `_` becomes `__` and
- * whitespace becomes `_`. Percent-encoding afterwards keeps the escapes.
+ * whitespace becomes `_`.
  */
-export function escapeBadgeText(value: string): string {
+function escapeText(value: string): string {
   return value
     .trim()
     .replace(/-/g, "--")
@@ -54,23 +54,17 @@ export function escapeBadgeText(value: string): string {
     .replace(/\s+/g, "_");
 }
 
-const HEX_RE = /^#?([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-const NAMED_RE = /^[a-zA-Z]+$/;
-
-/** Return a colour as shields.io expects it: hex without `#`, or a name. */
-export function badgeColor(value: string, fallback: string): string {
-  const trimmed = value.trim();
-  if (HEX_RE.test(trimmed)) return trimmed.replace(/^#/, "");
-  if (NAMED_RE.test(trimmed)) return trimmed.toLowerCase();
-  return fallback;
+/** Colour as shields.io expects it: hex without the `#`, or the fallback. */
+function hexColor(value: string, fallback: string): string {
+  return /^#[0-9a-f]{6}$/i.test(value) ? value.slice(1) : fallback;
 }
 
 function encodePart(text: string): string {
   // Parentheses are left alone by encodeURIComponent but end a Markdown
   // image address, so encode them as well.
-  return encodeURIComponent(text)
-    .replace(/\(/g, "%28")
-    .replace(/\)/g, "%29");
+  return encodeURIComponent(text).replace(/[()]/g, (char) =>
+    char === "(" ? "%28" : "%29",
+  );
 }
 
 function cleanAlt(value: string): string {
@@ -88,28 +82,24 @@ export function badgeAlt(options: BadgeOptions): string {
 }
 
 export function buildBadgeUrl(options: BadgeOptions): string {
-  const label = escapeBadgeText(options.label);
-  const message = escapeBadgeText(options.message) || "badge";
-  const color = badgeColor(options.color, "4c8dff");
-  const labelColor = badgeColor(options.labelColor, "555555");
-
-  const labelPart = label ? encodePart(label) : "";
-  const messagePart = encodePart(message);
-  const base = `https://img.shields.io/badge/${labelPart}-${messagePart}-${color}`;
+  const label = escapeText(options.label);
+  const message = escapeText(options.message);
+  const color = hexColor(options.color, DEFAULT_BADGE.color.slice(1));
+  const base = `https://img.shields.io/badge/${label ? encodePart(label) : ""}-${encodePart(message)}-${color}`;
 
   const params: string[] = [];
-  const style = BADGE_STYLES.some((entry) => entry.id === options.style)
-    ? options.style
-    : "flat";
-  if (style !== "flat") params.push(`style=${style}`);
+  if (options.style !== "flat") params.push(`style=${options.style}`);
 
   const logo = options.logo.trim().toLowerCase().replace(/\s+/g, "-");
   if (/^[a-z0-9._-]+$/.test(logo)) {
-    params.push(`logo=${encodeURIComponent(logo)}`);
-    const logoColor = badgeColor(options.logoColor, "");
-    if (logoColor) params.push(`logoColor=${logoColor}`);
+    params.push(`logo=${logo}`);
+    if (options.logoColor) {
+      params.push(`logoColor=${hexColor(options.logoColor, "ffffff")}`);
+    }
   }
-  if (label) params.push(`labelColor=${labelColor}`);
+  if (label) {
+    params.push(`labelColor=${hexColor(options.labelColor, DEFAULT_BADGE.labelColor.slice(1))}`);
+  }
 
   return params.length ? `${base}?${params.join("&")}` : base;
 }

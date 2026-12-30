@@ -59,20 +59,18 @@ export default function BadgeBuilder({
   }
 
   const hasLogo = options.logo.trim().length > 0;
+  const canInsert = options.message.trim().length > 0;
   const effective: BadgeOptions = {
     ...options,
-    logoColor: logoColorEnabled && hasLogo ? options.logoColor : "",
+    logoColor: logoColorEnabled ? options.logoColor : "",
   };
-  const hasMessage = options.message.trim().length > 0;
-  const canInsert = hasMessage;
 
   const url = buildBadgeUrl(effective);
   const alt = badgeAlt(effective);
   const markdown = badgeMarkdown(effective);
 
   function submit() {
-    if (!canInsert) return;
-    onInsert({ url, alt });
+    if (canInsert) onInsert({ url, alt });
   }
 
   return (
@@ -101,7 +99,7 @@ export default function BadgeBuilder({
         </div>
 
         <div className="badge-preview" aria-live="polite">
-          {hasMessage ? (
+          {canInsert ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={url} alt={alt} />
           ) : (
@@ -118,7 +116,6 @@ export default function BadgeBuilder({
               id="badge-label"
               type="text"
               value={options.label}
-              maxLength={60}
               placeholder="build"
               autoFocus
               onChange={(event) => set("label", event.target.value)}
@@ -130,7 +127,6 @@ export default function BadgeBuilder({
               id="badge-message"
               type="text"
               value={options.message}
-              maxLength={60}
               placeholder="passing"
               onChange={(event) => set("message", event.target.value)}
             />
@@ -179,7 +175,6 @@ export default function BadgeBuilder({
               id="badge-logo"
               type="text"
               value={options.logo}
-              maxLength={40}
               placeholder="github"
               onChange={(event) => set("logo", event.target.value)}
             />
@@ -221,7 +216,6 @@ export default function BadgeBuilder({
             id="badge-alt"
             type="text"
             value={options.alt}
-            maxLength={120}
             placeholder={badgeAlt({ ...effective, alt: "" })}
             onChange={(event) => set("alt", event.target.value)}
           />

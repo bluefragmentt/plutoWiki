@@ -218,15 +218,7 @@ const RichText = forwardRef<
   }
 
   function insertBadge(badge: BadgeInsert) {
-    if (!editor) return;
-    editor
-      .chain()
-      .focus()
-      .insertContent({
-        type: "image",
-        attrs: { src: badge.url, alt: badge.alt, title: null },
-      })
-      .run();
+    chain()?.setImage({ src: badge.url, alt: badge.alt }).run();
     setBadgeOpen(false);
   }
 
