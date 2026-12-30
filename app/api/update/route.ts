@@ -10,6 +10,7 @@ import {
 import { getSessionUser } from "@/lib/auth";
 import {
   isUpdateAction,
+  readAvailableChangelog,
   readPendingUpdate,
   readUpdateStatus,
   requestUpdate,
@@ -27,7 +28,8 @@ export async function GET() {
     readUpdateStatus(),
     readPendingUpdate(),
   ]);
-  return json({ installed, currentVersion: pkg.version, status, pending });
+  const changelog = await readAvailableChangelog(status);
+  return json({ installed, currentVersion: pkg.version, status, pending, changelog });
 }
 
 export async function POST(req: Request) {

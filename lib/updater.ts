@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
+import { changesBetween, parseChangelog, type ChangelogEntry } from "./changelog";
 import { ensureDataDirs } from "./config";
 import { CONFIG_DIR } from "./paths";
 
@@ -89,6 +92,66 @@ export async function readUpdateStatus(): Promise<UpdateStatus | null> {
   } catch {
     return null;
   }
+}
+
+const run = promisify(execFile);
+const CHANGELOG_CACHE_MS = 10 * 60 * 1000;
+let changelogCache: {
+  commit: string;
+  entries: ChangelogEntry[];
+  at: number;
+} | null = null;
+
+/**
+ * Read CHANGELOG.md from the commit the update check fetched and keep the
+ * entries between the running and the available version. The check leaves the
+ * fetched commit in the app directory's git objects, so no network is needed.
+ */
+export async function readAvailableChangelog(
+  status: UpdateStatus | null,
+): Promise<ChangelogEntry[] | null> {
+  const commit = status?.availableCommit ?? "";
+  if (
+    !status ||
+    status.updateAvailable !== true ||
+    !/^[0-9a-f]{7,40}$/i.test(commit)
+  ) {
+    return null;
+  }
+  let entries: ChangelogEntry[];
+  if (
+    changelogCache &&
+    changelogCache.commit === commit &&
+    Date.now() - changelogCache.at < CHANGELOG_CACHE_MS
+  ) {
+    entries = changelogCache.entries;
+  } else {
+    try {
+      const appDir = await fs.realpath(process.cwd()).catch(() => process.cwd());
+      const { stdout } = await run(
+        "git",
+        [
+          "-c",
+          `safe.directory=${appDir}`,
+          "-C",
+          appDir,
+          "show",
+          `${commit}:CHANGELOG.md`,
+        ],
+        { maxBuffer: 5 * 1024 * 1024, timeout: 10_000, windowsHide: true },
+      );
+      entries = parseChangelog(stdout);
+    } catch {
+      return null;
+    }
+    changelogCache = { commit, entries, at: Date.now() };
+  }
+  const changes = changesBetween(
+    entries,
+    status.currentVersion,
+    status.availableVersion,
+  );
+  return changes.length > 0 ? changes : null;
 }
 
 export async function readPendingUpdate(): Promise<PendingUpdate | null> {

@@ -5,9 +5,11 @@ import type { ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ApiToken, SafeUser, Settings } from "@/lib/types";
+import type { ChangelogEntry } from "@/lib/changelog";
 import Avatar from "./Avatar";
 import { ColorField, ImageField } from "./FormFields";
 import { ImageIcon, RefreshIcon, ShieldIcon, UsersIcon } from "./icons";
+import UpdateChanges from "./UpdateChanges";
 
 type SectionId =
   | "branding"
@@ -42,6 +44,7 @@ type UpdateInfo = {
   currentVersion: string;
   status: UpdateStatus | null;
   pending: { action: UpdateAction; requestedAt: string } | null;
+  changelog?: ChangelogEntry[] | null;
 };
 
 function shortDate(value: string | null): string {
@@ -342,6 +345,14 @@ export default function SettingsPanel({
   const updateBadgeText = updateInfo?.status?.availableVersion
     ? `v${updateInfo.status.availableVersion} available`
     : "Update available";
+  const updateChanges =
+    updateBadge && updateInfo?.changelog ? updateInfo.changelog : [];
+  const updateChangesTitle =
+    updateChanges.length > 1
+      ? `Changes since v${updateStatus?.currentVersion ?? version}`
+      : updateStatus?.availableVersion
+        ? `What's new in v${updateStatus.availableVersion}`
+        : "What's new";
 
   return (
     <div className="settings-page">
@@ -388,25 +399,46 @@ export default function SettingsPanel({
               </div>
 
               <div className="settings-tiles">
-                {CATEGORIES.map(({ id, label, description, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className="settings-tile"
-                    onClick={() => setCategory(id)}
-                  >
-                    <span className="tile-icon">
-                      <Icon size={17} />
-                    </span>
-                    <span className="tile-body">
-                      <span className="tile-name">{label}</span>
-                      <span className="tile-desc">{description}</span>
-                      {id === "updates" && updateBadge && (
-                        <span className="tile-badge">{updateBadgeText}</span>
-                      )}
-                    </span>
-                  </button>
-                ))}
+                {CATEGORIES.map(({ id, label, description, Icon }) => {
+                  const tile = (
+                    <>
+                      <span className="tile-icon">
+                        <Icon size={17} />
+                      </span>
+                      <span className="tile-body">
+                        <span className="tile-name">{label}</span>
+                        <span className="tile-desc">{description}</span>
+                        {id === "updates" && updateBadge && (
+                          <span className="tile-badge">{updateBadgeText}</span>
+                        )}
+                      </span>
+                    </>
+                  );
+                  if (id === "updates" && updateChanges.length > 0) {
+                    return (
+                      <div key={id} className="settings-tile tile-wide">
+                        <button
+                          type="button"
+                          className="tile-head"
+                          onClick={() => setCategory(id)}
+                        >
+                          {tile}
+                        </button>
+                        <UpdateChanges entries={updateChanges} compact />
+                      </div>
+                    );
+                  }
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className="settings-tile"
+                      onClick={() => setCategory(id)}
+                    >
+                      {tile}
+                    </button>
+                  );
+                })}
               </div>
             </>
           ) : (
@@ -1035,6 +1067,15 @@ export default function SettingsPanel({
                             )}
                           </div>
                         )}
+
+                        {!updateOffline &&
+                          !updateRunning &&
+                          updateChanges.length > 0 && (
+                            <div className="update-changelog">
+                              <h4>{updateChangesTitle}</h4>
+                              <UpdateChanges entries={updateChanges} />
+                            </div>
+                          )}
 
                         <div className="update-actions">
                           <button

@@ -368,7 +368,9 @@ tokens are untouched.
 
 While the wiki runs, it asks the helper for a check shortly after startup and
 every six hours after that. When a newer release exists, the **Updates** tile
-on the Settings overview shows a badge with its version.
+on the Settings overview shows a badge with its version. The **Updates** panel
+and the **Updates** tile both show the changelog entries for the new release,
+so you can read what changed before you update.
 
 Installs made before the web updater existed need a terminal run to add it,
 after which updates work from Settings:

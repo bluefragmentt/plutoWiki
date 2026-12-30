@@ -3145,6 +3145,156 @@ textarea {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 
+.update-changelog {
+  margin: 0 0 14px;
+  max-width: 560px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.update-changelog > h4 {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--content-text);
+}
+
+.update-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.update-changes-compact {
+  gap: 8px;
+  font-size: 12px;
+}
+
+.update-change {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.update-change-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+  color: var(--content-text);
+}
+
+.update-change-version span {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.update-change-title {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.update-change ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.update-change li {
+  overflow-wrap: anywhere;
+}
+
+.update-change code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.update-change a {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.settings-tile.tile-wide {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 14px;
+  cursor: default;
+}
+
+.settings-tile.tile-wide:hover {
+  transform: none;
+}
+
+.settings-tile.tile-wide::after {
+  content: none;
+}
+
+.tile-wide .tile-head {
+  position: relative;
+  display: flex;
+  flex: 1 1 230px;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 26px 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile-wide .tile-head::after {
+  content: "›";
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.tile-wide .update-changes {
+  flex: 2 1 320px;
+  min-width: 0;
+  max-height: 150px;
+  overflow: auto;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .tile-wide .update-changes {
+    flex-basis: 100%;
+    padding-top: 10px;
+    padding-left: 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}
+
 .update-actions {
   display: flex;
   flex-wrap: wrap;

@@ -7,6 +7,16 @@ Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`: a breaking change
 bumps the major version, a new feature bumps the minor version, and a fix bumps
 the patch version. Every change ships with a version bump and an entry here.
 
+## [4.3.0] — 2026-12-30
+
+### Added
+
+- The **Updates** panel shows the changelog entries for the available release
+  before you update. The **Updates** tile in Settings shows the same entries
+  next to its update badge, so you can see what changed without opening the
+  panel. The entries come from `CHANGELOG.md` at the commit the update check
+  fetched and cover every release newer than the running version.
+
 ## [4.2.1] — 2026-12-30
 
 ### Changed
