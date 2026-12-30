@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     parent?: string;
     slug?: string;
     content?: string;
+    template?: string;
   }>(req);
   if (!body || typeof body.title !== "string" || !body.title.trim()) {
     return badRequest("A title is required");
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
         parent: typeof body.parent === "string" ? body.parent : undefined,
         slug: typeof body.slug === "string" ? body.slug : undefined,
         content: typeof body.content === "string" ? body.content : "",
+        template: typeof body.template === "string" ? body.template : undefined,
       },
       { actor: apiActor(auth.token), author: await apiAuthor(auth.token) },
     );

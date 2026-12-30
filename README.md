@@ -73,6 +73,9 @@ optional single sign-on.
   sidebar.
 - **Branches** — what the filesystem calls folders. Each branch has its own page
   with a description you can edit and a list of every page inside it.
+- **Templates** — mark any non-home page as a template in its editor, then pick
+  it when creating a page to start from a copy of its content and tags. Manage
+  templates in **Settings → Templates**.
 - **Wiki links** — `[[Page title]]` links between pages, “Linked from”
   backlinks, and links to pages that do not exist yet open the editor and
   create them.
@@ -248,7 +251,8 @@ OpenID Connect provider works the same way.
 ## Using the wiki
 
 - **Create** pages with **+** at the bottom of the sidebar, and branches with
-  the branch button to the left of the search box.
+  the branch button to the left of the search box. The new page dialog can copy
+  a template page.
 - **Open** a branch by clicking it: the page shows its description and every
   page inside it. Signed-in users can edit the description there.
 - **Move or reorder** a page or branch by dragging it. Drop it above or below
@@ -261,7 +265,8 @@ OpenID Connect provider works the same way.
 - **History** on a page lists every saved change with its diff, and restores
   any earlier version.
 - **Home page** is any regular page with *Pin as home page* checked in the
-  editor. It is hidden from the sidebar, and each user can turn off
+  editor. The toggle shows only on the home page, which cannot also be a
+  template. The home page is hidden from the sidebar, and each user can turn off
   “Open home page on start” in the account menu.
 - **Branding**: the *header* is a wide image at the top of the sidebar and
   replaces the mark and site name there. The square *icon* is the mark beside

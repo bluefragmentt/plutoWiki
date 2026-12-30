@@ -15,6 +15,7 @@ type Draft = {
   content: string;
   tags: string;
   pinned: boolean;
+  template: boolean;
   savedAt: string;
 };
 
@@ -33,11 +34,12 @@ function readDraft(key: string): Draft | null {
       typeof value.content !== "string" ||
       typeof value.tags !== "string" ||
       typeof value.pinned !== "boolean" ||
+      (value.template !== undefined && typeof value.template !== "boolean") ||
       typeof value.savedAt !== "string"
     ) {
       return null;
     }
-    return value as Draft;
+    return { ...(value as Draft), template: value.template === true };
   } catch {
     return null;
   }
@@ -70,15 +72,24 @@ function draftTime(value: string): string {
   });
 }
 
-export default function PageEditor({ page }: { page: Page }) {
+export default function PageEditor({
+  page,
+  homeSlug,
+}: {
+  page: Page;
+  homeSlug: string;
+}) {
   const router = useRouter();
   const richRef = useRef<RichTextHandle>(null);
   const draftKey = `${DRAFT_PREFIX}${page.slug}`;
+  const isHome = Boolean(homeSlug) && page.slug === homeSlug;
+  const initialPinned = page.pinned || isHome;
   const [mode, setMode] = useState<Mode>("rich");
   const [markdown, setMarkdown] = useState(page.content);
   const [title, setTitle] = useState(page.title);
   const [tags, setTags] = useState(page.tags.join(", "));
-  const [pinned, setPinned] = useState(page.pinned);
+  const [pinned, setPinned] = useState(initialPinned);
+  const [isTemplate, setIsTemplate] = useState(page.template);
   const [dirty, setDirty] = useState(false);
   const [revision, setRevision] = useState(0);
   const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
@@ -95,7 +106,8 @@ export default function PageEditor({ page }: { page: Page }) {
       draft.title === page.title &&
       draft.content === page.content &&
       draft.tags === page.tags.join(", ") &&
-      draft.pinned === page.pinned;
+      draft.pinned === initialPinned &&
+      draft.template === page.template;
     if (unchanged) {
       clearStoredDraft(draftKey);
       return;
@@ -118,10 +130,20 @@ export default function PageEditor({ page }: { page: Page }) {
       title,
       tags,
       pinned,
+      template: isTemplate,
       content: currentMarkdown(),
       savedAt: new Date().toISOString(),
     });
-  }, [currentMarkdown, dirty, draftKey, pendingDraft, pinned, tags, title]);
+  }, [
+    currentMarkdown,
+    dirty,
+    draftKey,
+    isTemplate,
+    pendingDraft,
+    pinned,
+    tags,
+    title,
+  ]);
 
   // Keep the draft current while editing. The wait avoids a write per key.
   useEffect(() => {
@@ -190,7 +212,13 @@ export default function PageEditor({ page }: { page: Page }) {
       const res = await fetch(`/api/pages/${page.slug}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ content, title, pinned, tags }),
+        body: JSON.stringify({
+          content,
+          title,
+          tags,
+          pinned: isHome ? pinned : false,
+          template: isHome ? false : isTemplate,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || "Could not save");
@@ -206,7 +234,18 @@ export default function PageEditor({ page }: { page: Page }) {
     } finally {
       setSaving(false);
     }
-  }, [currentMarkdown, draftKey, page.slug, pinned, router, saving, tags, title]);
+  }, [
+    currentMarkdown,
+    draftKey,
+    isHome,
+    isTemplate,
+    page.slug,
+    pinned,
+    router,
+    saving,
+    tags,
+    title,
+  ]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -240,6 +279,7 @@ export default function PageEditor({ page }: { page: Page }) {
     setTitle(pendingDraft.title);
     setTags(pendingDraft.tags);
     setPinned(pendingDraft.pinned);
+    setIsTemplate(pendingDraft.template);
     setMarkdown(pendingDraft.content);
     if (mode === "rich") setEditorKey((value) => value + 1);
     setPendingDraft(null);
@@ -319,17 +359,31 @@ export default function PageEditor({ page }: { page: Page }) {
             }}
           />
         </div>
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={pinned}
-            onChange={(event) => {
-              setPinned(event.target.checked);
-              setDirty(true);
-            }}
-          />
-          <span>Pin as home page</span>
-        </label>
+        {isHome ? (
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={pinned}
+              onChange={(event) => {
+                setPinned(event.target.checked);
+                setDirty(true);
+              }}
+            />
+            <span>Pin as home page</span>
+          </label>
+        ) : (
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={isTemplate}
+              onChange={(event) => {
+                setIsTemplate(event.target.checked);
+                setDirty(true);
+              }}
+            />
+            <span>Template page</span>
+          </label>
+        )}
       </div>
 
       <div className="editor-bar">

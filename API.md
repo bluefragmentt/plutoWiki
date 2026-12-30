@@ -107,6 +107,7 @@ A page object looks like this, in list, read and write responses:
   "slug": "ops/deploy",
   "title": "Deploying",
   "pinned": false,
+  "template": false,
   "author": "Jack",
   "authorId": "5f0c2a3e-8f5a-4c2b-9d33-2f6a1f7c9b0e",
   "tags": ["ops"],
@@ -171,9 +172,9 @@ discover the API at runtime.
 
 ```json
 {
-  "pages": [{ "slug": "home", "title": "Home", "pinned": true, "tags": [], "created": "…", "updated": "…", "size": 812 }],
+  "pages": [{ "slug": "home", "title": "Home", "pinned": true, "template": false, "tags": [], "created": "…", "updated": "…", "size": 812 }],
   "tree": [{ "type": "branch", "name": "ops", "path": "ops", "children": [] }],
-  "home": { "slug": "home", "title": "Home", "pinned": true, "tags": [], "created": "…", "updated": "…", "size": 812 }
+  "home": { "slug": "home", "title": "Home", "pinned": true, "template": false, "tags": [], "created": "…", "updated": "…", "size": 812 }
 }
 ```
 
@@ -199,6 +200,7 @@ Up to 25 hits; `snippet` is empty when only the title matched.
 | `slug` | no | Exact path; derived from the title when omitted |
 | `parent` | no | Branch to create it in when `slug` is omitted |
 | `content` | no | Markdown body, empty by default |
+| `template` | no | Slug of a template page; copies its content and tags |
 
 ```bash
 curl -sS -X POST "$PLUTO_URL/api/admin/pages" \
@@ -224,6 +226,7 @@ With an explicit `slug` that already exists, the call fails with `400`; use
 | `title` | no | New title; kept when omitted |
 | `tags` | no | New tags; kept when omitted |
 | `pinned` | no | `true` makes it the home page; kept when omitted |
+| `template` | no | `true` marks it as a template (and clears `pinned`); the home page cannot be a template |
 
 ```bash
 curl -sS -X PUT "$PLUTO_URL/api/admin/pages/ops/runbook" \
@@ -235,7 +238,8 @@ curl -sS -X PUT "$PLUTO_URL/api/admin/pages/ops/runbook" \
 The body is replaced, not merged. Frontmatter `created` is preserved and
 `updated` is set to now. A single trailing newline is stored with the Markdown,
 so read the body back rather than expecting it byte for byte. Pinning a page unpins every other page and stores it as
-the site home page.
+the site home page. Marking a page as a template stores `template: true` and
+clears `pinned`; new pages created with `template` copy its content and tags.
 
 **Delete** — `DELETE /api/admin/pages/{slug}`
 

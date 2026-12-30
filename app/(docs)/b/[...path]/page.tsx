@@ -36,6 +36,9 @@ export default async function BranchPage({
   const inBranch = pages
     .filter((page) => page.slug.startsWith(branchPath + "/"))
     .sort((a, b) => a.slug.localeCompare(b.slug));
+  const templates = pages
+    .filter((page) => page.template)
+    .map((page) => ({ slug: page.slug, title: page.title }));
 
   const segments = branchPath.split("/");
 
@@ -73,7 +76,7 @@ export default async function BranchPage({
           {inBranch.length === 0 && (
             <p className="empty-text">No pages in this branch yet.</p>
           )}
-          {user && <BranchNewPage branch={branchPath} />}
+          {user && <BranchNewPage branch={branchPath} templates={templates} />}
         </div>
         {inBranch.length > 0 && (
           <ul>

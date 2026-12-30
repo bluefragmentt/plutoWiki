@@ -57,6 +57,8 @@ export type PageMeta = {
   slug: string;
   title: string;
   pinned: boolean;
+  /** Starting point copied when a new page picks this page as a template. */
+  template: boolean;
   /** Display name of the page's creator, kept for readability in frontmatter. */
   author: string | null;
   /** UUID of the creator: the identity that survives a username change. */

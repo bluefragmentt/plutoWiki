@@ -9,20 +9,27 @@ import type { ChangelogEntry } from "@/lib/changelog";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 import Avatar from "./Avatar";
 import { ColorField, ImageField } from "./FormFields";
-import { ImageIcon, RefreshIcon, ShieldIcon, UsersIcon } from "./icons";
+import {
+  FileIcon,
+  ImageIcon,
+  RefreshIcon,
+  ShieldIcon,
+  UsersIcon,
+} from "./icons";
 import UpdateChanges from "./UpdateChanges";
 
 type SectionId =
   | "branding"
   | "appearance"
   | "home"
+  | "templates"
   | "access"
   | "sso"
   | "users"
   | "api"
   | "update";
 
-type CategoryId = "site" | "access" | "users" | "updates";
+type CategoryId = "site" | "templates" | "access" | "users" | "updates";
 
 type UpdateAction = "check" | "update" | "rollback";
 
@@ -69,6 +76,13 @@ const CATEGORIES: {
     sections: ["branding", "appearance", "home"],
   },
   {
+    id: "templates",
+    label: "Templates",
+    description: "Starting pages for new pages",
+    Icon: FileIcon,
+    sections: ["templates"],
+  },
+  {
     id: "access",
     label: "Access",
     description: "Public reading, sign-ups and single sign-on",
@@ -97,6 +111,7 @@ export default function SettingsPanel({
   users: initialUsers,
   tokens: initialTokens,
   pages,
+  homeSlug,
   currentUserId,
   version,
 }: {
@@ -104,7 +119,8 @@ export default function SettingsPanel({
   hasSecret: boolean;
   users: SafeUser[];
   tokens: ApiToken[];
-  pages: { slug: string; title: string }[];
+  pages: { slug: string; title: string; template: boolean }[];
+  homeSlug: string;
   currentUserId: string;
   version: string;
 }) {
@@ -122,6 +138,8 @@ export default function SettingsPanel({
   const [tokenName, setTokenName] = useState("");
   const [newToken, setNewToken] = useState("");
   const [tokenError, setTokenError] = useState("");
+  const [templateError, setTemplateError] = useState("");
+  const [templateToAdd, setTemplateToAdd] = useState("");
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateOffline, setUpdateOffline] = useState(false);
   const [updateError, setUpdateError] = useState("");
@@ -294,6 +312,36 @@ export default function SettingsPanel({
     setTokens((previous) => previous.filter((token) => token.id !== id));
   }
 
+  async function addTemplate() {
+    if (!templateToAdd) return;
+    setTemplateError("");
+    const res = await fetch("/api/templates", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug: templateToAdd }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setTemplateError(data.error || "Could not add the template");
+      return;
+    }
+    setTemplateToAdd("");
+    router.refresh();
+  }
+
+  async function removeTemplate(slug: string) {
+    setTemplateError("");
+    const res = await fetch(`/api/templates?slug=${encodeURIComponent(slug)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setTemplateError(data.error || "Could not remove the template");
+      return;
+    }
+    router.refresh();
+  }
+
   async function runUpdate(action: UpdateAction) {
     if (updateRequesting) return;
     setUpdateRequesting(true);
@@ -327,6 +375,10 @@ export default function SettingsPanel({
 
   const active = CATEGORIES.find((entry) => entry.id === category);
   const visible = active?.sections ?? [];
+  const templatePages = pages.filter((page) => page.template);
+  const addablePages = pages.filter(
+    (page) => !page.template && page.slug !== homeSlug,
+  );
   const updateStatus = updateInfo?.status ?? null;
   const updatePending = updateInfo?.pending ?? null;
   const updateRunning =
@@ -621,6 +673,90 @@ export default function SettingsPanel({
                       Automatic uses the page pinned as home, then “home”, then
                       the first page alphabetically.
                     </p>
+                  </div>
+                )}
+
+                {visible.includes("templates") && (
+                  <div className="settings-card">
+                    <h3 className="settings-card-title">Templates</h3>
+                    <p>
+                      Template pages are starting points for new pages. Mark a
+                      page as a template in its editor, or add one here. The
+                      home page cannot be a template.
+                    </p>
+                    {templateError && (
+                      <p className="error-text">{templateError}</p>
+                    )}
+                    <table className="users-table">
+                      <thead>
+                        <tr>
+                          <th>Template</th>
+                          <th>Path</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {templatePages.map((page) => (
+                          <tr key={page.slug}>
+                            <td>
+                              <Link href={`/p/${page.slug}`}>{page.title}</Link>
+                            </td>
+                            <td>
+                              <code>{page.slug}</code>
+                            </td>
+                            <td style={{ textAlign: "right" }}>
+                              <Link className="btn" href={`/edit/${page.slug}`}>
+                                Edit
+                              </Link>{" "}
+                              <button
+                                type="button"
+                                className="btn btn-danger"
+                                onClick={() => void removeTemplate(page.slug)}
+                              >
+                                Remove
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                        {templatePages.length === 0 && (
+                          <tr>
+                            <td colSpan={3}>No template pages yet.</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                    {addablePages.length > 0 && (
+                      <div className="settings-grid" style={{ marginTop: 12 }}>
+                        <div className="field">
+                          <label htmlFor="template-add">Add a template</label>
+                          <select
+                            id="template-add"
+                            value={templateToAdd}
+                            onChange={(event) =>
+                              setTemplateToAdd(event.target.value)
+                            }
+                          >
+                            <option value="">Choose a page</option>
+                            {addablePages.map((page) => (
+                              <option key={page.slug} value={page.slug}>
+                                {page.title}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label aria-hidden="true">&nbsp;</label>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            disabled={!templateToAdd}
+                            onClick={() => void addTemplate()}
+                          >
+                            Add template
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

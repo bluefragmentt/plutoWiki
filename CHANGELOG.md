@@ -7,6 +7,21 @@ Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`: a breaking change
 bumps the major version, a new feature bumps the minor version, and a fix bumps
 the patch version. Every change ships with a version bump and an entry here.
 
+## [4.7.0] — 2026-12-30
+
+### Added
+
+- Template pages. Any page except the home page can be marked with the
+  **Template page** checkbox beside the Tags field. The new page dialog now has
+  a **Template** choice that starts the page from a copy of the template's
+  content and tags, without its name. **Settings → Templates** lists templates,
+  lets you add a page as a template or remove it, and links to each page.
+
+### Changed
+
+- The **Pin as home page** toggle now shows only on the home page. Other pages
+  show the template toggle in its place.
+
 ## [4.6.0] — 2026-12-30
 
 ### Added

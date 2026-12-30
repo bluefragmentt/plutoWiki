@@ -5,16 +5,24 @@ import { useRouter } from "next/navigation";
 import { PlusIcon } from "./icons";
 
 /** Opened from a branch page: creates a page inside that branch. */
-export default function BranchNewPage({ branch }: { branch: string }) {
+export default function BranchNewPage({
+  branch,
+  templates,
+}: {
+  branch: string;
+  templates: { slug: string; title: string }[];
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
+  const [template, setTemplate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   function close() {
     setOpen(false);
     setTitle("");
+    setTemplate("");
     setError("");
   }
 
@@ -27,7 +35,11 @@ export default function BranchNewPage({ branch }: { branch: string }) {
       const res = await fetch("/api/pages/create", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title: title.trim(), parent: branch }),
+        body: JSON.stringify({
+          title: title.trim(),
+          parent: branch,
+          template: template || undefined,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
@@ -54,6 +66,7 @@ export default function BranchNewPage({ branch }: { branch: string }) {
         className="btn"
         onClick={() => {
           setTitle("");
+          setTemplate("");
           setError("");
           setOpen(true);
         }}
@@ -78,6 +91,21 @@ export default function BranchNewPage({ branch }: { branch: string }) {
                   }}
                   placeholder="Release notes"
                 />
+              </div>
+              <div className="field">
+                <label htmlFor="branch-new-page-template">Template</label>
+                <select
+                  id="branch-new-page-template"
+                  value={template}
+                  onChange={(event) => setTemplate(event.target.value)}
+                >
+                  <option value="">Blank page</option>
+                  {templates.map((item) => (
+                    <option key={item.slug} value={item.slug}>
+                      {item.title}
+                    </option>
+                  ))}
+                </select>
               </div>
               {error && <p className="error-text">{error}</p>}
               <div className="modal-actions">

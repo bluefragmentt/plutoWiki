@@ -34,6 +34,7 @@ export async function PUT(req: Request, { params }: Params) {
     content?: string;
     title?: string;
     pinned?: boolean;
+    template?: boolean;
     tags?: string[] | string;
   }>(req);
   if (!body || typeof body.content !== "string") {
@@ -50,6 +51,8 @@ export async function PUT(req: Request, { params }: Params) {
         content: body.content,
         title: typeof body.title === "string" ? body.title : undefined,
         pinned: typeof body.pinned === "boolean" ? body.pinned : undefined,
+        template:
+          typeof body.template === "boolean" ? body.template : undefined,
         tags: body.tags,
       },
       {

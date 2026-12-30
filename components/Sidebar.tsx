@@ -83,6 +83,7 @@ export default function Sidebar({
   settings,
   tree,
   home,
+  templates,
   canEdit,
   open,
   onNavigate,
@@ -90,6 +91,7 @@ export default function Sidebar({
   settings: PublicSettings;
   tree: PageTreeNode[];
   home: { slug: string; title: string } | null;
+  templates: { slug: string; title: string }[];
   canEdit: boolean;
   open: boolean;
   onNavigate: () => void;
@@ -102,6 +104,7 @@ export default function Sidebar({
   const [searching, setSearching] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState("");
+  const [template, setTemplate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -347,9 +350,11 @@ export default function Sidebar({
         const data = await call("/api/pages/create", {
           title: name.trim(),
           parent: dialog.parent,
+          template: template || undefined,
         });
         setDialog(null);
         setName("");
+        setTemplate("");
         router.refresh();
         if (confirmLeave()) router.push(`/edit/${data.slug}`);
       } else {
@@ -481,6 +486,7 @@ export default function Sidebar({
                     event.stopPropagation();
                     setMenuFor(null);
                     setName("");
+                    setTemplate("");
                     setError("");
                     setDialog({ type: "page", parent: node.path });
                   }}
@@ -613,6 +619,7 @@ export default function Sidebar({
             title="New branch"
             onClick={() => {
               setName("");
+              setTemplate("");
               setError("");
               setDialog({ type: "branch", parent: "" });
             }}
@@ -712,6 +719,7 @@ export default function Sidebar({
             title="New page"
             onClick={() => {
               setName("");
+              setTemplate("");
               setError("");
               setDialog({ type: "page", parent: "" });
             }}
@@ -739,6 +747,23 @@ export default function Sidebar({
                   placeholder={dialog.type === "page" ? "Release notes" : "guides"}
                 />
               </div>
+              {dialog.type === "page" && (
+                <div className="field">
+                  <label htmlFor="new-item-template">Template</label>
+                  <select
+                    id="new-item-template"
+                    value={template}
+                    onChange={(event) => setTemplate(event.target.value)}
+                  >
+                    <option value="">Blank page</option>
+                    {templates.map((item) => (
+                      <option key={item.slug} value={item.slug}>
+                        {item.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="field">
                 <label htmlFor="new-item-parent">Parent branch</label>
                 <select

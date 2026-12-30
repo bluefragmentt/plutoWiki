@@ -17,9 +17,12 @@ export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return unauthorized();
 
-  const body = await readJson<{ title?: string; parent?: string; content?: string }>(
-    req,
-  );
+  const body = await readJson<{
+    title?: string;
+    parent?: string;
+    content?: string;
+    template?: string;
+  }>(req);
   if (!body || typeof body.title !== "string" || !body.title.trim()) {
     return badRequest("A title is required");
   }
@@ -29,6 +32,7 @@ export async function POST(req: Request) {
         title: body.title,
         parent: body.parent,
         content: typeof body.content === "string" ? body.content : "",
+        template: typeof body.template === "string" ? body.template : undefined,
       },
       {
         actor: user.username ?? user.name,

@@ -9,7 +9,7 @@ const ENDPOINTS: Record<string, string> = {
   "GET /api/admin/pages?q=term": "Search page titles and contents",
   "POST /api/admin/pages": "Create a page (title, optional parent, slug, content)",
   "GET /api/admin/pages/{slug}": "Read a page and its Markdown",
-  "PUT /api/admin/pages/{slug}": "Update content, title, tags or the pinned flag",
+  "PUT /api/admin/pages/{slug}": "Update content, title, tags, pinned or template flags",
   "DELETE /api/admin/pages/{slug}": "Move a page to Deleted pages",
   "GET /api/admin/folders": "List folders",
   "POST /api/admin/folders": "Create a folder (name, optional parent)",

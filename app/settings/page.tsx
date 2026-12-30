@@ -4,7 +4,7 @@ import pkg from "@/package.json";
 import SettingsPanel from "@/components/SettingsPanel";
 import { getSessionUser } from "@/lib/auth";
 import { getSettings } from "@/lib/config";
-import { listPages } from "@/lib/pages";
+import { getHomePage, listPages } from "@/lib/pages";
 import { setupRequired } from "@/lib/setup";
 import { listUsers } from "@/lib/users";
 import { listApiTokens } from "@/lib/api-tokens";
@@ -36,11 +36,12 @@ export default async function SettingsPage() {
     );
   }
 
-  const [settings, users, pages, tokens] = await Promise.all([
+  const [settings, users, pages, tokens, home] = await Promise.all([
     getSettings(),
     listUsers(),
     listPages(),
     listApiTokens(),
+    getHomePage(),
   ]);
 
   return (
@@ -52,7 +53,12 @@ export default async function SettingsPage() {
       hasSecret={Boolean(settings.oidc.clientSecret)}
       users={users}
       tokens={tokens}
-      pages={pages.map((page) => ({ slug: page.slug, title: page.title }))}
+      pages={pages.map((page) => ({
+        slug: page.slug,
+        title: page.title,
+        template: page.template,
+      }))}
+      homeSlug={home?.slug ?? ""}
       currentUserId={user.id}
       version={pkg.version}
     />

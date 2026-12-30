@@ -102,6 +102,7 @@ async function readPageFile(slug: string): Promise<Page> {
         ? data.title.trim()
         : titleFromSlug(normalized),
     pinned: data.pinned === true,
+    template: data.pinned !== true && data.template === true,
     author:
       typeof data.author === "string" && data.author.trim()
         ? data.author.trim()
@@ -176,6 +177,7 @@ function seedFrontmatter(title: string, pinned = false) {
   return {
     title,
     pinned,
+    template: false,
     tags: [] as string[],
     created: now,
     updated: now,
@@ -211,7 +213,7 @@ async function writeSeedPages() {
 
 ## Create pages and branches
 
-Use the **+** button at the bottom of the sidebar for a new page, or the branch button next to the search box for a new branch. Pick a parent branch to nest the new item. Names are turned into URL-safe file names, while the display title is stored in frontmatter.
+Use the **+** button at the bottom of the sidebar for a new page, or the branch button next to the search box for a new branch. Pick a parent branch to nest the new item. Names are turned into URL-safe file names, while the display title is stored in frontmatter. Choose a template in the new page dialog to start from a copy of that page.
 
 Every branch has its own page: click it in the sidebar to see its description and a list of the pages inside it. The description is editable from that page.
 
@@ -225,13 +227,14 @@ Drag a page or branch onto another branch to move it inside. Drop it above or be
 ---
 title: Creating pages
 pinned: false
+template: false
 tags: [guides, editing]
 created: 2026-01-01T09:00:00.000Z
 updated: 2026-01-02T11:30:00.000Z
 ---
 \`\`\`
 
-\`pinned: true\` puts the page at the top of the sidebar as the home page. Only one page is pinned at a time.
+\`pinned: true\` makes the page the home page. Only one page is pinned at a time. \`template: true\` makes the page a template that new pages can copy; the home page cannot be a template.
 `;
 
   const editor = `The toolbar button at the top right of the editor switches between **rich text** and **Markdown source**. The keyboard shortcut is \`Ctrl/Cmd + E\`.
@@ -240,6 +243,7 @@ updated: 2026-01-02T11:30:00.000Z
 - Source mode is a real code editor with Markdown highlighting.
 - \`Ctrl/Cmd + S\` saves without leaving the keyboard.
 - Leaving with unsaved changes asks first, and the edits are kept in the browser as a draft. The next visit to the editor offers to restore or discard it.
+- The checkbox beside Tags marks the page as a template, unless it is the home page. The home page toggle shows only on the home page.
 
 ## Badges and images
 
@@ -311,6 +315,7 @@ export async function listPages(): Promise<PageMeta[]> {
         slug: page.slug,
         title: page.title,
         pinned: page.pinned,
+        template: page.template,
         tags: page.tags,
         created: page.created,
         updated: page.updated,
@@ -362,6 +367,7 @@ export async function getTree(): Promise<PageTreeNode[]> {
         slug: page.slug,
         title: page.title,
         pinned: page.pinned,
+        template: page.template,
         tags: page.tags,
         created: page.created,
         updated: page.updated,
@@ -457,6 +463,7 @@ export async function savePage(
     content: string;
     title?: string;
     pinned?: boolean;
+    template?: boolean;
     tags?: string[] | string;
   },
   options: {
@@ -494,7 +501,25 @@ export async function savePage(
     // Keep the readable name in frontmatter current after a rename.
     data.author = options.author.name;
   }
-  if (input.pinned !== undefined) data.pinned = Boolean(input.pinned);
+  if (input.template === true && input.pinned === true) {
+    throw new Error("A template page cannot be the home page");
+  }
+  if (input.template === true) {
+    const home = await getHomePage();
+    if (home?.slug === slug) {
+      throw new Error("The home page cannot be a template");
+    }
+    data.template = true;
+    data.pinned = false;
+  } else if (input.template === false) {
+    data.template = false;
+  }
+  if (input.pinned === true) {
+    data.pinned = true;
+    data.template = false;
+  } else if (input.pinned === false) {
+    data.pinned = false;
+  }
   if (input.tags !== undefined) data.tags = normalizeTags(input.tags);
   await writePageFile(slug, input.content ?? "", data);
   pageCache.delete(slug);
@@ -533,6 +558,8 @@ export async function createPage(
     title: string;
     parent?: string;
     content?: string;
+    /** Copy the content and tags from this template page. */
+    template?: string;
     /** Create at this exact slug instead of deriving one from the title. */
     slug?: string;
   },
@@ -557,17 +584,27 @@ export async function createPage(
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
   }
+  let content = input.content ?? "";
+  let tags: string[] = [];
+  if (input.template) {
+    const templateSlug = normalizeSlug(input.template);
+    const template = templateSlug ? await getPage(templateSlug) : null;
+    if (!template || !template.template) throw new Error("Template not found");
+    content = template.content;
+    tags = template.tags;
+  }
   const now = new Date().toISOString();
   await fs.mkdir(path.dirname(assertInsidePages(slugToFile(slug))), {
     recursive: true,
   });
-  await writePageFile(slug, input.content ?? "", {
+  await writePageFile(slug, content, {
     title,
     ...(options.author
       ? { author: options.author.name, authorId: options.author.id }
       : {}),
     pinned: false,
-    tags: [],
+    template: false,
+    tags,
     created: now,
     updated: now,
   });

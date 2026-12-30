@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import { getSessionUser } from "@/lib/auth";
 import { getSettings, publicSettings } from "@/lib/config";
-import { getHomePage, getTree } from "@/lib/pages";
+import { getHomePage, getTree, listPages } from "@/lib/pages";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +18,21 @@ export default async function DocsLayout({
     redirect("/login");
   }
 
-  const [tree, home] = await Promise.all([getTree(), getHomePage()]);
+  const [tree, home, pages] = await Promise.all([
+    getTree(),
+    getHomePage(),
+    listPages(),
+  ]);
+  const templates = pages
+    .filter((page) => page.template)
+    .map((page) => ({ slug: page.slug, title: page.title }));
 
   return (
     <AppShell
       settings={publicSettings(settings)}
       tree={tree}
       home={home ? { slug: home.slug, title: home.title } : null}
+      templates={templates}
       user={user}
     >
       {children}

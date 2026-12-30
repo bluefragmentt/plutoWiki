@@ -11,12 +11,14 @@ export default function AppShell({
   settings,
   tree,
   home,
+  templates,
   user,
   children,
 }: {
   settings: PublicSettings;
   tree: PageTreeNode[];
   home: { slug: string; title: string } | null;
+  templates: { slug: string; title: string }[];
   user: SessionUser | null;
   children: ReactNode;
 }) {
@@ -62,6 +64,7 @@ export default function AppShell({
           settings={settings}
           tree={tree}
           home={home}
+          templates={templates}
           canEdit={Boolean(user)}
           open={drawer}
           onNavigate={() => setDrawer(false)}
