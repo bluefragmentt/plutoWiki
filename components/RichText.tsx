@@ -16,6 +16,7 @@ import { Placeholder } from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
 import { CALLOUT_LABELS, EDITOR_CALLOUTS } from "@/lib/callout-types";
 import { applyCallout, Callout } from "@/lib/tiptap-callout";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import type { PageTreeNode } from "@/lib/types";
 import { BranchIcon, FileIcon, SearchIcon } from "./icons";
 import BadgeBuilder, { type BadgeInsert } from "./BadgeBuilder";
@@ -63,6 +64,10 @@ export type RichTextHandle = {
   getMarkdown: () => string;
 };
 
+function imageFiles(list: FileList | null | undefined): File[] {
+  return Array.from(list ?? []).filter((file) => file.type.startsWith("image/"));
+}
+
 const extensions = [
   StarterKit.configure({
     link: { openOnClick: false, autolink: true, linkOnPaste: true },
@@ -82,6 +87,10 @@ const RichText = forwardRef<
 >(function RichText({ initial, onChange }, ref) {
   const [, force] = useReducer((value: number) => value + 1, 0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const linkDialogRef = useRef<HTMLDivElement>(null);
+  const uploadFiles = useRef<(files: File[], pos?: number) => void>(() => {});
+  const dragDepth = useRef(0);
+  const [dragging, setDragging] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [badgeOpen, setBadgeOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
@@ -101,8 +110,33 @@ const RichText = forwardRef<
         class: "tiptap",
         spellcheck: "true",
       },
+      handlePaste(_view, event) {
+        const files = imageFiles(event.clipboardData?.files);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        uploadFiles.current(files);
+        return true;
+      },
+      handleDrop(view, event, _slice, moved) {
+        if (moved) return false;
+        const files = imageFiles(event.dataTransfer?.files);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        const pos = view.posAtCoords({
+          left: event.clientX,
+          top: event.clientY,
+        })?.pos;
+        uploadFiles.current(files, pos);
+        return true;
+      },
     },
     onUpdate: () => onChange(),
+  });
+
+  useDialogFocus(linkDialogRef, () => setLinkOpen(false), linkOpen);
+
+  useEffect(() => {
+    uploadFiles.current = (files, pos) => void uploadImages(files, pos);
   });
 
   useEffect(() => {
@@ -129,20 +163,35 @@ const RichText = forwardRef<
     [editor, initial],
   );
 
-  async function uploadImage(file: File) {
-    const form = new FormData();
-    form.append("file", file);
-    form.append("kind", "page");
-    try {
-      const res = await fetch("/api/upload", { method: "POST", body: form });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        window.alert(data.error || "Upload failed");
-        return;
+  async function uploadImages(files: File[], pos?: number) {
+    if (!editor) return;
+    const sources: string[] = [];
+    for (const file of files) {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("kind", "page");
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: form });
+        const data = (await res.json()) as { url?: string; error?: string };
+        if (!res.ok || !data.url) {
+          window.alert(data.error || "Upload failed");
+          continue;
+        }
+        sources.push(data.url);
+      } catch {
+        window.alert("Upload failed");
       }
-      editor?.chain().focus().setImage({ src: data.url }).run();
-    } catch {
-      window.alert("Upload failed");
+    }
+    if (sources.length === 0) return;
+    const nodes = sources.map((src) => ({
+      type: "image",
+      attrs: { src },
+    }));
+    if (typeof pos === "number") {
+      const at = Math.min(pos, editor.state.doc.content.size);
+      editor.chain().focus().insertContentAt(at, nodes).run();
+    } else {
+      editor.chain().focus().insertContent(nodes).run();
     }
   }
 
@@ -304,13 +353,43 @@ const RichText = forwardRef<
           hidden
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file) void uploadImage(file);
+            if (file) void uploadImages([file]);
             event.target.value = "";
           }}
         />
       </div>
-      <div className="rich-text">
+      <div
+        className={`rich-text${dragging ? " rich-text-drop" : ""}`}
+        onDragEnter={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          dragDepth.current += 1;
+          if (dragDepth.current === 1) setDragging(true);
+        }}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+        }}
+        onDragLeave={() => {
+          dragDepth.current = Math.max(0, dragDepth.current - 1);
+          if (dragDepth.current === 0) setDragging(false);
+        }}
+        onDrop={(event) => {
+          dragDepth.current = 0;
+          setDragging(false);
+          if (event.defaultPrevented) return;
+          const files = imageFiles(event.dataTransfer.files);
+          if (files.length === 0) return;
+          event.preventDefault();
+          uploadFiles.current(files);
+        }}
+      >
         <EditorContent editor={editor} />
+        {dragging && (
+          <div className="rich-text-drop-hint" aria-hidden="true">
+            Drop image to upload
+          </div>
+        )}
       </div>
       {badgeOpen && (
         <BadgeBuilder
@@ -321,14 +400,12 @@ const RichText = forwardRef<
       {linkOpen && (
         <div className="modal-backdrop" onClick={() => setLinkOpen(false)}>
           <div
+            ref={linkDialogRef}
             className="modal link-modal"
             role="dialog"
             aria-modal="true"
             aria-label="Add link"
             onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setLinkOpen(false);
-            }}
           >
             <div className="link-head">
               <span className="link-head-icon" aria-hidden="true">
@@ -347,7 +424,6 @@ const RichText = forwardRef<
               id="link-url"
               type="text"
               className="link-input"
-              autoFocus
               value={linkUrl}
               placeholder="https://example.com"
               onChange={(event) => setLinkUrl(event.target.value)}

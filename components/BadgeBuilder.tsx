@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import {
   BADGE_STYLES,
   DEFAULT_BADGE,
@@ -10,6 +10,7 @@ import {
   type BadgeOptions,
   type BadgeStyle,
 } from "@/lib/badges";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 
 export type BadgeInsert = {
   url: string;
@@ -43,16 +44,10 @@ export default function BadgeBuilder({
   onInsert: (badge: BadgeInsert) => void;
   onClose: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [options, setOptions] = useState<BadgeOptions>(DEFAULT_BADGE);
   const [logoColorEnabled, setLogoColorEnabled] = useState(false);
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useDialogFocus(dialogRef, onClose);
 
   function set<K extends keyof BadgeOptions>(key: K, value: BadgeOptions[K]) {
     setOptions((previous) => ({ ...previous, [key]: value }));
@@ -76,6 +71,7 @@ export default function BadgeBuilder({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
+        ref={dialogRef}
         className="modal link-modal badge-modal"
         role="dialog"
         aria-modal="true"
@@ -117,7 +113,6 @@ export default function BadgeBuilder({
               type="text"
               value={options.label}
               placeholder="build"
-              autoFocus
               onChange={(event) => set("label", event.target.value)}
             />
           </div>

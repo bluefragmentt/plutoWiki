@@ -246,7 +246,7 @@ Any image URL works, including shields.io badges:
 ![Build](https://img.shields.io/badge/build-passing-brightgreen?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-Use the **Badge** button in the editor toolbar to build a shields.io badge: label, message, colours, style, logo and alt text, with a live preview. Upload images with the image button in the toolbar; they are stored under \`data/uploads/pages\`.
+Use the **Badge** button in the editor toolbar to build a shields.io badge: label, message, colours, style, logo and alt text, with a live preview. Upload images with the image button in the toolbar, or paste an image from the clipboard or drop image files on the editor. They are stored under \`data/uploads/pages\`.
 
 ## Tables
 

@@ -57,7 +57,8 @@ optional single sign-on.
 - **Callouts** — GitHub/Obsidian blockquote syntax with fold markers. Callouts
   are never labelled with text: a colour and an icon show the type at a glance.
   The editor has toolbar buttons for them too.
-- **Images** — upload from the editor; files are stored under
+- **Images** — upload from the editor with the Image button, or paste or drop
+  an image onto the rich text editor; files are stored under
   `data/uploads/pages` and served from `/media/...`.
 - **Badges** — the **Badge** button in the editor toolbar builds a shields.io
   static badge from a label, message, colours, style, logo and alt text. It

@@ -7,6 +7,22 @@ Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`: a breaking change
 bumps the major version, a new feature bumps the minor version, and a fix bumps
 the patch version. Every change ships with a version bump and an entry here.
 
+## [4.5.0] — 2026-12-30
+
+### Added
+
+- Images can be pasted or dropped into the rich text editor. Pasting an image
+  from the clipboard or dropping image files onto the editor uploads them the
+  same way as the Image button and inserts them there. A hint shows where the
+  image can be dropped.
+
+### Changed
+
+- The Link and Badge dialogs keep keyboard focus inside the dialog while it is
+  open. Tab and Shift+Tab cycle through its controls, Escape closes the dialog
+  from anywhere, and focus goes back to where it was. After inserting a link or
+  badge, focus is in the editor.
+
 ## [4.4.0] — 2026-12-30
 
 ### Added
