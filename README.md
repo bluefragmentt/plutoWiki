@@ -266,7 +266,9 @@ OpenID Connect provider works the same way.
 - **Search** filters titles and page contents.
 
 Editor shortcuts: `Ctrl/Cmd + S` saves, `Ctrl/Cmd + E` switches between rich
-text and Markdown source.
+text and Markdown source. Leaving the editor with unsaved changes asks first,
+and the edits are kept in the browser as a draft that the next visit offers to
+restore or discard. Saving or deleting the page removes the draft.
 
 Markdown links to other files use relative paths and are rewritten, and
 `[[Double bracket]]` links resolve by title. A wiki link to a page that does

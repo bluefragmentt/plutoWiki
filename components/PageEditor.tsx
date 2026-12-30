@@ -4,23 +4,106 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Page } from "@/lib/types";
+import { setLeaveGuard } from "@/lib/leave-guard";
 import RichText, { type RichTextHandle } from "./RichText";
 import SourceEditor from "./SourceEditor";
 
 type Mode = "rich" | "source";
 
+type Draft = {
+  title: string;
+  content: string;
+  tags: string;
+  pinned: boolean;
+  savedAt: string;
+};
+
+const DRAFT_PREFIX = "pluto-wiki:draft:";
+const DRAFT_DELAY_MS = 400;
+const LEAVE_MESSAGE =
+  "You have unsaved changes. Leave this page? Your changes are kept as a draft.";
+
+function readDraft(key: string): Draft | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<Draft>;
+    if (
+      typeof value.title !== "string" ||
+      typeof value.content !== "string" ||
+      typeof value.tags !== "string" ||
+      typeof value.pinned !== "boolean" ||
+      typeof value.savedAt !== "string"
+    ) {
+      return null;
+    }
+    return value as Draft;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(key: string, draft: Draft) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(draft));
+  } catch {
+    // A full or disabled storage must not stop editing.
+  }
+}
+
+function clearStoredDraft(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
+function draftTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "an earlier visit";
+  return date.toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export default function PageEditor({ page }: { page: Page }) {
   const router = useRouter();
   const richRef = useRef<RichTextHandle>(null);
+  const draftKey = `${DRAFT_PREFIX}${page.slug}`;
   const [mode, setMode] = useState<Mode>("rich");
   const [markdown, setMarkdown] = useState(page.content);
   const [title, setTitle] = useState(page.title);
   const [tags, setTags] = useState(page.tags.join(", "));
   const [pinned, setPinned] = useState(page.pinned);
   const [dirty, setDirty] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
+  const [editorKey, setEditorKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [error, setError] = useState("");
+
+  // Offer a draft left from an earlier visit, unless it matches the page.
+  useEffect(() => {
+    const draft = readDraft(draftKey);
+    if (!draft) return;
+    const unchanged =
+      draft.title === page.title &&
+      draft.content === page.content &&
+      draft.tags === page.tags.join(", ") &&
+      draft.pinned === page.pinned;
+    if (unchanged) {
+      clearStoredDraft(draftKey);
+      return;
+    }
+    setPendingDraft(draft);
+    // The saved page comes from the server when the editor opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
 
   const currentMarkdown = useCallback(() => {
     if (mode === "rich") {
@@ -28,6 +111,64 @@ export default function PageEditor({ page }: { page: Page }) {
     }
     return markdown;
   }, [mode, markdown]);
+
+  const flushDraft = useCallback(() => {
+    if (!dirty || pendingDraft) return;
+    writeDraft(draftKey, {
+      title,
+      tags,
+      pinned,
+      content: currentMarkdown(),
+      savedAt: new Date().toISOString(),
+    });
+  }, [currentMarkdown, dirty, draftKey, pendingDraft, pinned, tags, title]);
+
+  // Keep the draft current while editing. The wait avoids a write per key.
+  useEffect(() => {
+    if (!dirty || pendingDraft) return;
+    const timer = setTimeout(flushDraft, DRAFT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [dirty, flushDraft, pendingDraft, revision]);
+
+  const allowLeave = useCallback(() => {
+    if (!dirty) return true;
+    if (!window.confirm(LEAVE_MESSAGE)) return false;
+    flushDraft();
+    return true;
+  }, [dirty, flushDraft]);
+
+  useEffect(() => {
+    setLeaveGuard(allowLeave);
+    return () => setLeaveGuard(null);
+  }, [allowLeave]);
+
+  useEffect(() => {
+    function onClick(event: MouseEvent) {
+      if (!dirty || event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor =
+        event.target instanceof Element
+          ? event.target.closest<HTMLAnchorElement>("a[href]")
+          : null;
+      if (!anchor || (anchor.target && anchor.target !== "_self")) return;
+      const href = anchor.getAttribute("href") || "";
+      if (!href || href.startsWith("#")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (
+        url.pathname === window.location.pathname &&
+        url.search === window.location.search
+      ) {
+        return;
+      }
+      if (!allowLeave()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [allowLeave, dirty]);
 
   const toggleMode = useCallback(() => {
     if (mode === "rich") {
@@ -54,6 +195,8 @@ export default function PageEditor({ page }: { page: Page }) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || "Could not save");
       setMarkdown(content);
+      clearStoredDraft(draftKey);
+      setPendingDraft(null);
       setDirty(false);
       setStatus("saved");
       router.refresh();
@@ -63,7 +206,7 @@ export default function PageEditor({ page }: { page: Page }) {
     } finally {
       setSaving(false);
     }
-  }, [currentMarkdown, page.slug, pinned, router, saving, tags, title]);
+  }, [currentMarkdown, draftKey, page.slug, pinned, router, saving, tags, title]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -84,12 +227,30 @@ export default function PageEditor({ page }: { page: Page }) {
   useEffect(() => {
     if (!dirty) return;
     const handler = (event: BeforeUnloadEvent) => {
+      flushDraft();
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty]);
+  }, [dirty, flushDraft]);
+
+  function restoreDraft() {
+    if (!pendingDraft) return;
+    setTitle(pendingDraft.title);
+    setTags(pendingDraft.tags);
+    setPinned(pendingDraft.pinned);
+    setMarkdown(pendingDraft.content);
+    if (mode === "rich") setEditorKey((value) => value + 1);
+    setPendingDraft(null);
+    setDirty(true);
+    setStatus("idle");
+  }
+
+  function discardDraft() {
+    clearStoredDraft(draftKey);
+    setPendingDraft(null);
+  }
 
   async function remove() {
     if (
@@ -103,6 +264,8 @@ export default function PageEditor({ page }: { page: Page }) {
       setError("Could not delete this page");
       return;
     }
+    clearStoredDraft(draftKey);
+    setDirty(false);
     router.push("/");
     router.refresh();
   }
@@ -119,6 +282,18 @@ export default function PageEditor({ page }: { page: Page }) {
         <span className="sep">/</span>
         <span>editing</span>
       </div>
+
+      {pendingDraft && (
+        <div className="editor-draft" role="status">
+          <span>Unsaved draft from {draftTime(pendingDraft.savedAt)}.</span>
+          <button type="button" className="btn btn-primary" onClick={restoreDraft}>
+            Restore draft
+          </button>
+          <button type="button" className="btn" onClick={discardDraft}>
+            Discard
+          </button>
+        </div>
+      )}
 
       <input
         className="editor-title"
@@ -182,15 +357,7 @@ export default function PageEditor({ page }: { page: Page }) {
         {dirty && <span className="chip">Unsaved changes</span>}
         {status === "saved" && <span className="success-text">Saved</span>}
         {status === "error" && <span className="error-text">{error}</span>}
-        <Link
-          className="btn"
-          href={`/p/${page.slug}`}
-          onClick={(event) => {
-            if (dirty && !window.confirm("Discard unsaved changes?")) {
-              event.preventDefault();
-            }
-          }}
-        >
+        <Link className="btn" href={`/p/${page.slug}`}>
           View
         </Link>
         <button
@@ -206,11 +373,13 @@ export default function PageEditor({ page }: { page: Page }) {
       <div className="editor-surface">
         {mode === "rich" ? (
           <RichText
+            key={editorKey}
             initial={markdown}
             ref={richRef}
             onChange={() => {
               setDirty(true);
               setStatus("idle");
+              setRevision((value) => value + 1);
             }}
           />
         ) : (

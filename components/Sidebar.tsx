@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { PageTreeNode, PublicSettings } from "@/lib/types";
 import { getRecents, type Recent } from "@/lib/client-prefs";
+import { confirmLeave } from "@/lib/leave-guard";
 import Brand from "./Brand";
 import {
   BranchIcon,
@@ -196,7 +197,7 @@ export default function Sidebar({
       if (currentSlug && currentSlug.startsWith(source)) {
         const nextSlug = data.path ?? to;
         const suffix = currentSlug.slice(source.length);
-        router.push(`/p/${nextSlug}${suffix}`);
+        if (confirmLeave()) router.push(`/p/${nextSlug}${suffix}`);
       }
       router.refresh();
     } catch {
@@ -220,7 +221,7 @@ export default function Sidebar({
         setDialog(null);
         setName("");
         router.refresh();
-        router.push(`/edit/${data.slug}`);
+        if (confirmLeave()) router.push(`/edit/${data.slug}`);
       } else {
         await call("/api/folders", { name: name.trim(), parent: dialog.parent });
         setDialog(null);
@@ -241,9 +242,11 @@ export default function Sidebar({
     try {
       const data = await call("/api/move", { from: target, to: next.trim() });
       if (currentSlug === target && data.path) {
-        router.push(`/p/${data.path}`);
+        if (confirmLeave()) router.push(`/p/${data.path}`);
       } else if (currentSlug.startsWith(target + "/") && data.path) {
-        router.push(`/p/${data.path}${currentSlug.slice(target.length)}`);
+        if (confirmLeave()) {
+          router.push(`/p/${data.path}${currentSlug.slice(target.length)}`);
+        }
       }
       router.refresh();
     } catch (err) {
@@ -272,7 +275,7 @@ export default function Sidebar({
         if (!res.ok) throw new Error("Could not delete branch");
       }
       if (currentSlug === target || currentSlug.startsWith(target + "/")) {
-        router.push("/");
+        if (confirmLeave()) router.push("/");
       }
       router.refresh();
     } catch (err) {
@@ -498,6 +501,7 @@ export default function Sidebar({
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && results && results[0]) {
+                if (!confirmLeave()) return;
                 router.push(`/p/${results[0].slug}`);
                 setQuery("");
                 setResults(null);

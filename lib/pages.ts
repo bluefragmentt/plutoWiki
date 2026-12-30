@@ -237,6 +237,7 @@ updated: 2026-01-02T11:30:00.000Z
 - Rich text is powered by a WYSIWYG editor that serialises straight to Markdown.
 - Source mode is a real code editor with Markdown highlighting.
 - \`Ctrl/Cmd + S\` saves without leaving the keyboard.
+- Leaving with unsaved changes asks first, and the edits are kept in the browser as a draft. The next visit to the editor offers to restore or discard it.
 
 ## Badges and images
 

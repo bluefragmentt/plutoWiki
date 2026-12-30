@@ -974,6 +974,30 @@ textarea {
   flex: 1;
 }
 
+.editor-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-size: 13px;
+  color: var(--content-text);
+}
+
+.editor-draft span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.editor-draft .btn {
+  padding: 3px 12px;
+  font-size: 12.5px;
+}
+
 .segmented {
   display: inline-flex;
   background: rgba(0, 0, 0, 0.3);

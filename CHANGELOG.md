@@ -7,6 +7,16 @@ Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`: a breaking change
 bumps the major version, a new feature bumps the minor version, and a fix bumps
 the patch version. Every change ships with a version bump and an entry here.
 
+## [4.4.0] — 2026-12-30
+
+### Added
+
+- The page editor warns before you leave with unsaved changes. This covers
+  links, navigation from the sidebar and closing or reloading the tab. Your
+  edits, title, tags and pin choice are kept in the browser as a draft, and the
+  next time you open the editor it offers to restore or discard the draft.
+  Saving or deleting the page removes the draft.
+
 ## [4.3.0] — 2026-12-30
 
 ### Added
