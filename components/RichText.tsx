@@ -16,6 +16,7 @@ import { Placeholder } from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
 import { CALLOUT_LABELS, EDITOR_CALLOUTS } from "@/lib/callout-types";
 import { applyCallout, Callout } from "@/lib/tiptap-callout";
+import { imageFiles, uploadImages } from "@/lib/image-upload";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 import type { PageTreeNode } from "@/lib/types";
 import { BranchIcon, FileIcon, SearchIcon } from "./icons";
@@ -63,10 +64,6 @@ function collectBranches(nodes: PageTreeNode[], out: LinkTarget[]) {
 export type RichTextHandle = {
   getMarkdown: () => string;
 };
-
-function imageFiles(list: FileList | null | undefined): File[] {
-  return Array.from(list ?? []).filter((file) => file.type.startsWith("image/"));
-}
 
 const extensions = [
   StarterKit.configure({
@@ -136,7 +133,7 @@ const RichText = forwardRef<
   useDialogFocus(linkDialogRef, () => setLinkOpen(false), linkOpen);
 
   useEffect(() => {
-    uploadFiles.current = (files, pos) => void uploadImages(files, pos);
+    uploadFiles.current = (files, pos) => void insertImages(files, pos);
   });
 
   useEffect(() => {
@@ -163,25 +160,9 @@ const RichText = forwardRef<
     [editor, initial],
   );
 
-  async function uploadImages(files: File[], pos?: number) {
+  async function insertImages(files: File[], pos?: number) {
     if (!editor) return;
-    const sources: string[] = [];
-    for (const file of files) {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("kind", "page");
-      try {
-        const res = await fetch("/api/upload", { method: "POST", body: form });
-        const data = (await res.json()) as { url?: string; error?: string };
-        if (!res.ok || !data.url) {
-          window.alert(data.error || "Upload failed");
-          continue;
-        }
-        sources.push(data.url);
-      } catch {
-        window.alert("Upload failed");
-      }
-    }
+    const sources = (await uploadImages(files)).map((image) => image.url);
     if (sources.length === 0) return;
     const nodes = sources.map((src) => ({
       type: "image",
@@ -353,7 +334,7 @@ const RichText = forwardRef<
           hidden
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file) void uploadImages([file]);
+            if (file) void insertImages([file]);
             event.target.value = "";
           }}
         />

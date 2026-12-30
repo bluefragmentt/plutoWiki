@@ -6,6 +6,22 @@ import { markdown } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
+import { imageFiles, uploadImages } from "@/lib/image-upload";
+
+async function insertImages(files: File[], pos: number, view: EditorView) {
+  const uploaded = await uploadImages(files);
+  if (uploaded.length === 0 || !view.dom.isConnected) return;
+  const markdown = uploaded
+    .map((image) => `![${image.alt}](${image.url})`)
+    .join("\n");
+  const at = Math.min(pos, view.state.doc.length);
+  view.dispatch({
+    changes: { from: at, insert: markdown },
+    selection: { anchor: at + markdown.length },
+    scrollIntoView: true,
+  });
+  view.focus();
+}
 
 const highlight = HighlightStyle.define([
   { tag: tags.heading1, color: "#ffffff", fontWeight: "700", fontSize: "1.1em" },
@@ -46,7 +62,31 @@ export default function SourceEditor({
   onChange: (value: string) => void;
 }) {
   const extensions = useMemo(
-    () => [markdown(), syntaxHighlighting(highlight), theme, EditorView.lineWrapping],
+    () => [
+      markdown(),
+      syntaxHighlighting(highlight),
+      theme,
+      EditorView.lineWrapping,
+      EditorView.domEventHandlers({
+        paste(event, view) {
+          const files = imageFiles(event.clipboardData?.files);
+          if (files.length === 0) return false;
+          event.preventDefault();
+          void insertImages(files, view.state.selection.main.head, view);
+          return true;
+        },
+        drop(event, view) {
+          const files = imageFiles(event.dataTransfer?.files);
+          if (files.length === 0) return false;
+          event.preventDefault();
+          const pos =
+            view.posAtCoords({ x: event.clientX, y: event.clientY }) ??
+            view.state.selection.main.head;
+          void insertImages(files, pos, view);
+          return true;
+        },
+      }),
+    ],
     [],
   );
 

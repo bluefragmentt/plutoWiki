@@ -18,6 +18,8 @@ import { recordChange } from "./history";
 import { moveToTrash } from "./trash";
 import { findUserByHandle } from "./users";
 import { pageLinksTo, wikiIndex } from "./wiki-links";
+import { readSidebarOrder, renameInSidebarOrder } from "./sidebar-order";
+import { treeNodeKey } from "./tree-key";
 import type { Page, PageMeta, PageTreeNode } from "./types";
 
 type CacheEntry = { mtimeMs: number; page: Page };
@@ -215,7 +217,7 @@ Every branch has its own page: click it in the sidebar to see its description an
 
 ## Move things around
 
-Drag a page or branch onto another branch to move it. Drop it on a page to place it beside that page. Renaming from the row menu changes the file name; the title stays in frontmatter.
+Drag a page or branch onto another branch to move it inside. Drop it above or below a row to place it there, or on empty space in the tree to move it to the root. The sidebar keeps the order you set. Renaming from the row menu changes the file name; the title stays in frontmatter.
 
 ## Frontmatter
 
@@ -246,7 +248,7 @@ Any image URL works, including shields.io badges:
 ![Build](https://img.shields.io/badge/build-passing-brightgreen?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-Use the **Badge** button in the editor toolbar to build a shields.io badge: label, message, colours, style, logo and alt text, with a live preview. Upload images with the image button in the toolbar, or paste an image from the clipboard or drop image files on the editor. They are stored under \`data/uploads/pages\`.
+Use the **Badge** button in the editor toolbar to build a shields.io badge: label, message, colours, style, logo and alt text, with a live preview. Upload images with the image button in the rich text toolbar, or paste or drop image files on either editor. In Markdown mode the image is inserted as Markdown at the cursor. They are stored under \`data/uploads/pages\`.
 
 ## Tables
 
@@ -350,6 +352,7 @@ export async function getTree(): Promise<PageTreeNode[]> {
   const files: string[] = [];
   await walk(PAGES_DIR, folders, files);
   const home = await getHomePage();
+  const order = await readSidebarOrder();
   const pages: PageMeta[] = [];
   for (const slug of files) {
     if (home && slug === home.slug) continue;
@@ -394,7 +397,20 @@ export async function getTree(): Promise<PageTreeNode[]> {
         pinned: page.pinned,
         updated: page.updated,
       }));
-    return [...childFolders, ...childPages];
+    const nodes = [...childFolders, ...childPages];
+    const parentOrder = order[parent] ?? [];
+    if (parentOrder.length > 0) {
+      const rank = new Map(parentOrder.map((key, index) => [key, index]));
+      nodes.sort((a, b) => {
+        const ra = rank.get(treeNodeKey(a));
+        const rb = rank.get(treeNodeKey(b));
+        if (ra === undefined && rb === undefined) return 0;
+        if (ra === undefined) return 1;
+        if (rb === undefined) return -1;
+        return ra - rb;
+      });
+    }
+    return nodes;
   };
 
   return build("");
@@ -641,6 +657,7 @@ export async function movePath(
   await fs.mkdir(path.dirname(destAbs), { recursive: true });
   await fs.rename(sourceAbs, destAbs);
   clearCaches();
+  await renameInSidebarOrder(kind, source, destination).catch(() => {});
   const settings = await getSettings();
   if (kind === "page" && settings.site.homePage === source) {
     await saveSettings({ site: { homePage: destination } });

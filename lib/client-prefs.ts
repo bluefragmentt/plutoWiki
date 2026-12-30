@@ -10,8 +10,14 @@ export function getRecents(): Recent[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Recent[];
     if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
     return parsed
       .filter((entry) => entry && typeof entry.slug === "string")
+      .filter((entry) => {
+        if (seen.has(entry.slug)) return false;
+        seen.add(entry.slug);
+        return true;
+      })
       .slice(0, 5);
   } catch {
     return [];

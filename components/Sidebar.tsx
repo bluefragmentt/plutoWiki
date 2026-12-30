@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { PageTreeNode, PublicSettings } from "@/lib/types";
+import { treeNodeKey } from "@/lib/tree-key";
 import { getRecents, type Recent } from "@/lib/client-prefs";
 import { confirmLeave } from "@/lib/leave-guard";
 import Brand from "./Brand";
@@ -11,7 +12,6 @@ import {
   BranchIcon,
   ChevronIcon,
   FileIcon,
-  HomeIcon,
   PlusIcon,
   SearchIcon,
 } from "./icons";
@@ -20,7 +20,12 @@ type SearchHit = { slug: string; title: string; snippet: string };
 
 type Dialog = { type: "page" | "branch"; parent: string };
 
+type DragItem = { kind: "branch" | "page"; id: string };
+type DropPosition = "before" | "after" | "inside";
+type DropHint = { key: string; position: DropPosition };
+
 const EXPANDED_KEY = "wiki.expanded";
+const DRAG_TYPE = "application/x-pluto-item";
 
 function decode(segment: string): string {
   try {
@@ -41,6 +46,37 @@ function collectBranches(
     }
   }
   return output;
+}
+
+function parentOf(id: string): string {
+  return id.includes("/") ? id.slice(0, id.lastIndexOf("/")) : "";
+}
+
+function baseOf(id: string): string {
+  return id.includes("/") ? id.slice(id.lastIndexOf("/") + 1) : id;
+}
+
+function childrenOf(nodes: PageTreeNode[], parent: string): PageTreeNode[] {
+  if (!parent) return nodes;
+  for (const node of nodes) {
+    if (node.type !== "branch") continue;
+    if (node.path === parent) return node.children;
+    if (parent.startsWith(node.path + "/")) {
+      return childrenOf(node.children, parent);
+    }
+  }
+  return [];
+}
+
+function dropPositionFor(event: React.DragEvent, allowInside: boolean): DropPosition {
+  const rect = event.currentTarget.getBoundingClientRect();
+  const y = event.clientY - rect.top;
+  if (allowInside) {
+    if (y < rect.height * 0.3) return "before";
+    if (y > rect.height * 0.7) return "after";
+    return "inside";
+  }
+  return y < rect.height / 2 ? "before" : "after";
 }
 
 export default function Sidebar({
@@ -69,8 +105,8 @@ export default function Sidebar({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
-  const dragSource = useRef("");
+  const [dropHint, setDropHint] = useState<DropHint | null>(null);
+  const dragItem = useRef<DragItem | null>(null);
   const [recents, setRecents] = useState<Recent[]>([]);
 
   const currentSlug = useMemo(() => {
@@ -176,35 +212,129 @@ export default function Sidebar({
     return data;
   }
 
-  async function handleDrop(targetBranch: string, source: string) {
-    setDropTarget(null);
-    if (!source) return;
-    const to =
-      targetBranch ||
-      (source.includes("/") ? source.slice(source.lastIndexOf("/") + 1) : source);
+  function startDrag(event: React.DragEvent, item: DragItem) {
+    dragItem.current = item;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(item));
+    event.dataTransfer.setData("text/plain", item.id);
+  }
+
+  function readDragItem(event: React.DragEvent): DragItem | null {
     try {
-      const res = await fetch("/api/move", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ from: source, to }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        window.alert(data.error || "Could not move that item");
+      const raw = event.dataTransfer.getData(DRAG_TYPE);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<DragItem>;
+        if (
+          (parsed.kind === "branch" || parsed.kind === "page") &&
+          typeof parsed.id === "string" &&
+          parsed.id
+        ) {
+          return { kind: parsed.kind, id: parsed.id };
+        }
+      }
+    } catch {
+      // fall back to the ref below
+    }
+    return dragItem.current;
+  }
+
+  function endDrag() {
+    dragItem.current = null;
+    setDropHint(null);
+  }
+
+  async function moveItem(
+    item: DragItem,
+    targetParent: string,
+    targetKey?: string,
+    position?: DropPosition,
+  ) {
+    try {
+      if (
+        item.kind === "branch" &&
+        (targetParent === item.id || targetParent.startsWith(item.id + "/"))
+      ) {
         return;
       }
-      const data = (await res.json()) as { path?: string };
-      if (currentSlug && currentSlug.startsWith(source)) {
-        const nextSlug = data.path ?? to;
-        const suffix = currentSlug.slice(source.length);
-        if (confirmLeave()) router.push(`/p/${nextSlug}${suffix}`);
+      const sourceParent = parentOf(item.id);
+      let newId = item.id;
+      if (targetParent !== sourceParent) {
+        const data = await call("/api/move", {
+          from: item.id,
+          to: targetParent || baseOf(item.id),
+        });
+        newId =
+          data.path ??
+          (targetParent ? `${targetParent}/${baseOf(item.id)}` : baseOf(item.id));
+        if (
+          currentSlug &&
+          (currentSlug === item.id || currentSlug.startsWith(item.id + "/"))
+        ) {
+          const suffix = currentSlug.slice(item.id.length);
+          if (confirmLeave()) router.push(`/p/${newId}${suffix}`);
+        }
       }
+      const movedKey = `${item.kind}:${newId}`;
+      const siblings = childrenOf(tree, targetParent)
+        .map(treeNodeKey)
+        .filter(
+          (key) =>
+            !(targetParent === sourceParent && key === `${item.kind}:${item.id}`),
+        );
+      let index = siblings.length;
+      if (targetKey && position !== "inside") {
+        const targetIndex = siblings.indexOf(targetKey);
+        if (targetIndex !== -1) index = targetIndex + (position === "after" ? 1 : 0);
+      }
+      if (!siblings.includes(movedKey)) siblings.splice(index, 0, movedKey);
+      await call("/api/sidebar-order", { parent: targetParent, order: siblings });
       router.refresh();
-    } catch {
-      // ignore network errors
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Could not move that item");
     } finally {
-      dragSource.current = "";
+      dragItem.current = null;
     }
+  }
+
+  function onRowDragOver(event: React.DragEvent, node: PageTreeNode) {
+    if (!dragItem.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const key = treeNodeKey(node);
+    if (`${dragItem.current.kind}:${dragItem.current.id}` === key) {
+      setDropHint(null);
+      return;
+    }
+    event.dataTransfer.dropEffect = "move";
+    const position = dropPositionFor(event, node.type === "branch");
+    setDropHint((previous) =>
+      previous?.key === key && previous.position === position
+        ? previous
+        : { key, position },
+    );
+  }
+
+  function onRowDragLeave(event: React.DragEvent, key: string) {
+    const next = event.relatedTarget as Node | null;
+    if (next && event.currentTarget.contains(next)) return;
+    setDropHint((previous) => (previous?.key === key ? null : previous));
+  }
+
+  function onRowDrop(event: React.DragEvent, node: PageTreeNode) {
+    event.preventDefault();
+    event.stopPropagation();
+    const item = readDragItem(event);
+    setDropHint(null);
+    if (!item) return;
+    const key = treeNodeKey(node);
+    if (`${item.kind}:${item.id}` === key) return;
+    const position = dropPositionFor(event, node.type === "branch");
+    const targetParent =
+      position === "inside" && node.type === "branch"
+        ? node.path
+        : parentOf(node.type === "branch" ? node.path : node.slug);
+    const targetKey = position === "inside" ? undefined : key;
+    void moveItem(item, targetParent, targetKey, position);
   }
 
   async function submitDialog(event: React.FormEvent) {
@@ -284,10 +414,13 @@ export default function Sidebar({
   }
 
   const branchOptions = useMemo(() => collectBranches(tree), [tree]);
+  const recentEntries = recents.filter((entry) => entry.slug !== home?.slug);
 
   function renderNodes(nodes: PageTreeNode[], depth: number): React.ReactNode {
     return nodes.map((node) => {
       const indent = 6 + depth * 13;
+      const key = treeNodeKey(node);
+      const hint = dropHint?.key === key ? dropHint : null;
       if (node.type === "branch") {
         const opened = isOpen(node.path);
         const active = currentBranch === node.path;
@@ -298,31 +431,21 @@ export default function Sidebar({
                 "tree-row",
                 "branch-row",
                 active ? "active" : "",
-                dropTarget === node.path ? "drop-target" : "",
+                hint?.position === "inside" ? "drop-target" : "",
+                hint?.position === "before" ? "drop-before" : "",
+                hint?.position === "after" ? "drop-after" : "",
               ]
                 .filter(Boolean)
                 .join(" ")}
               style={{ paddingLeft: indent }}
               draggable
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData("text/plain", node.path);
-                dragSource.current = node.path;
-              }}
-              onDragOver={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                setDropTarget(node.path);
-              }}
-              onDragLeave={() => setDropTarget(null)}
-              onDrop={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                const from =
-                  event.dataTransfer.getData("text/plain") || dragSource.current;
-                if (!from || from === node.path || node.path.startsWith(from + "/")) return;
-                void handleDrop(node.path, from);
-              }}
+              onDragStart={(event) =>
+                startDrag(event, { kind: "branch", id: node.path })
+              }
+              onDragOver={(event) => onRowDragOver(event, node)}
+              onDragLeave={(event) => onRowDragLeave(event, key)}
+              onDrop={(event) => onRowDrop(event, node)}
+              onDragEnd={endDrag}
               title={node.path}
             >
               <button
@@ -337,6 +460,9 @@ export default function Sidebar({
               >
                 <ChevronIcon size={11} />
               </button>
+              <span className="tree-icon">
+                <BranchIcon size={14} />
+              </span>
               <Link
                 href={`/b/${node.path}`}
                 className="tree-label branch-label"
@@ -348,8 +474,27 @@ export default function Sidebar({
                 <button
                   type="button"
                   className="row-menu-btn"
+                  aria-label={`New page inside ${node.name}`}
+                  title="New page inside"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMenuFor(null);
+                    setName("");
+                    setError("");
+                    setDialog({ type: "page", parent: node.path });
+                  }}
+                >
+                  +
+                </button>
+              )}
+              {canEdit && (
+                <button
+                  type="button"
+                  className="row-menu-btn"
                   aria-label={`Actions for ${node.name}`}
                   onClick={(event) => {
+                    event.preventDefault();
                     event.stopPropagation();
                     setMenuFor(menuFor === node.path ? null : node.path);
                   }}
@@ -359,16 +504,6 @@ export default function Sidebar({
               )}
               {menuFor === node.path && (
                 <div className="row-menu" onClick={(event) => event.stopPropagation()}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuFor(null);
-                      setDialog({ type: "page", parent: node.path });
-                      setName("");
-                    }}
-                  >
-                    New page inside
-                  </button>
                   <button type="button" onClick={() => void rename(node.path)}>
                     Rename branch
                   </button>
@@ -392,30 +527,25 @@ export default function Sidebar({
         <div key={`page:${node.slug}`} style={{ position: "relative" }}>
           <Link
             href={`/p/${node.slug}`}
-            className={`tree-row ${active ? "active" : ""}`}
+            className={[
+              "tree-row",
+              active ? "active" : "",
+              hint?.position === "before" ? "drop-before" : "",
+              hint?.position === "after" ? "drop-after" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
             style={{ paddingLeft: indent }}
             draggable
             title={node.slug}
             onDragStart={(event) => {
-              event.dataTransfer.effectAllowed = "move";
-              event.dataTransfer.setData("text/plain", node.slug);
-              dragSource.current = node.slug;
-            }}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
-              event.preventDefault();
               event.stopPropagation();
-              const parent = node.slug.includes("/")
-                ? node.slug.slice(0, node.slug.lastIndexOf("/"))
-                : "";
-              const from =
-                event.dataTransfer.getData("text/plain") || dragSource.current;
-              const fromParent = from.includes("/")
-                ? from.slice(0, from.lastIndexOf("/"))
-                : "";
-              if (!from || from === node.slug || fromParent === parent) return;
-              void handleDrop(parent, from);
+              startDrag(event, { kind: "page", id: node.slug });
             }}
+            onDragOver={(event) => onRowDragOver(event, node)}
+            onDragLeave={(event) => onRowDragLeave(event, key)}
+            onDrop={(event) => onRowDrop(event, node)}
+            onDragEnd={endDrag}
             onClick={onNavigate}
           >
             <span className="tree-icon">
@@ -541,32 +671,19 @@ export default function Sidebar({
       </div>
 
       <div className="sidebar-scroll">
-        {home && (
-          <Link
-            href={`/p/${home.slug}`}
-            className={`home-pin ${currentSlug === home.slug ? "active" : ""}`}
-            onClick={onNavigate}
-          >
-            <HomeIcon size={14} />
-            <span>{home.title}</span>
-          </Link>
-        )}
         <div
           className="tree-root"
           onDragOver={(event) => {
+            if (!dragItem.current) return;
             event.preventDefault();
-            setDropTarget("");
+            setDropHint(null);
           }}
-          onDragLeave={() => setDropTarget(null)}
           onDrop={(event) => {
             event.preventDefault();
-            const from =
-              event.dataTransfer.getData("text/plain") || dragSource.current;
-            if (!from || !from.includes("/")) {
-              setDropTarget(null);
-              return;
-            }
-            void handleDrop("", from);
+            const item = readDragItem(event);
+            setDropHint(null);
+            if (!item) return;
+            void moveItem(item, "", undefined, "after");
           }}
         >
           {renderNodes(tree, 0)}
@@ -579,7 +696,7 @@ export default function Sidebar({
               All changes
             </Link>
           </div>
-          {recents.map((entry) => (
+          {recentEntries.map((entry) => (
             <Link key={entry.slug} href={`/p/${entry.slug}`} onClick={onNavigate}>
               {entry.title}
             </Link>

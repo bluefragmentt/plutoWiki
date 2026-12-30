@@ -57,8 +57,9 @@ optional single sign-on.
 - **Callouts** — GitHub/Obsidian blockquote syntax with fold markers. Callouts
   are never labelled with text: a colour and an icon show the type at a glance.
   The editor has toolbar buttons for them too.
-- **Images** — upload from the editor with the Image button, or paste or drop
-  an image onto the rich text editor; files are stored under
+- **Images** — upload from the rich text toolbar with the Image button, or
+  paste or drop an image onto either editor. In Markdown mode the image is
+  inserted as Markdown at the cursor. Files are stored under
   `data/uploads/pages` and served from `/media/...`.
 - **Badges** — the **Badge** button in the editor toolbar builds a shields.io
   static badge from a label, message, colours, style, logo and alt text. It
@@ -66,9 +67,10 @@ optional single sign-on.
 
 **Organising**
 
-- **Persistent branch tree sidebar** — search at the top, the pinned home page
-  under it, a collapsible tree of branches and pages with drag and drop, and your
-  five most recently viewed pages at the bottom.
+- **Persistent branch tree sidebar** — search at the top, a collapsible tree of
+  branches and pages with drag and drop to move or reorder items, and your five
+  most recently viewed pages at the bottom. The home page is hidden from the
+  sidebar.
 - **Branches** — what the filesystem calls folders. Each branch has its own page
   with a description you can edit and a list of every page inside it.
 - **Wiki links** — `[[Page title]]` links between pages, “Linked from”
@@ -249,16 +251,17 @@ OpenID Connect provider works the same way.
   the branch button to the left of the search box.
 - **Open** a branch by clicking it: the page shows its description and every
   page inside it. Signed-in users can edit the description there.
-- **Move** a page or branch by dragging it onto another branch (or onto a page
-  to put it alongside). Dragging to empty space in the tree moves it to the
-  root.
+- **Move or reorder** a page or branch by dragging it. Drop it above or below
+  a row to place it there, drop it on a branch to move it inside, or drop it on
+  empty space in the tree to move it to the root. The order is kept. A branch
+  has a **+** button beside its `⋯` menu to add a page inside it.
 - **Rename** or **delete** from the `⋯` menu on any row. Delete moves the
   item to the trash; anyone signed in can restore it from **Deleted pages** in
   the account menu.
 - **History** on a page lists every saved change with its diff, and restores
   any earlier version.
 - **Home page** is any regular page with *Pin as home page* checked in the
-  editor. It sits bold at the top of the sidebar, and each user can turn off
+  editor. It is hidden from the sidebar, and each user can turn off
   “Open home page on start” in the account menu.
 - **Branding**: the *header* is a wide image at the top of the sidebar and
   replaces the mark and site name there. The square *icon* is the mark beside

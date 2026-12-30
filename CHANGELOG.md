@@ -7,6 +7,30 @@ Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`: a breaking change
 bumps the major version, a new feature bumps the minor version, and a fix bumps
 the patch version. Every change ships with a version bump and an entry here.
 
+## [4.6.0] — 2026-12-30
+
+### Added
+
+- Images can be pasted or dropped in the Markdown source editor. Each image is
+  uploaded like in the rich text editor, and its Markdown is inserted at the
+  cursor.
+- The sidebar can be reordered by dragging. Drop above or below a row to place
+  an item there, drop on a branch to move it inside, or drop on empty space to
+  move it to the root. The order is kept in `data/config/sidebar-order.json`.
+  A branch now has a **+** button beside its `⋯` menu to add a page inside it,
+  and branches show an icon like pages.
+
+### Changed
+
+- **Update now** and **Roll back** in Settings ask for confirmation in a dialog
+  in the page instead of a browser popup.
+- The back link in the Settings top bar is just **←**.
+- The home page is hidden from the sidebar, including Recents.
+
+### Fixed
+
+- Recents no longer lists the same page twice.
+
 ## [4.5.0] — 2026-12-30
 
 ### Added

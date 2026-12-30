@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ApiToken, SafeUser, Settings } from "@/lib/types";
 import type { ChangelogEntry } from "@/lib/changelog";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import Avatar from "./Avatar";
 import { ColorField, ImageField } from "./FormFields";
 import { ImageIcon, RefreshIcon, ShieldIcon, UsersIcon } from "./icons";
@@ -126,6 +127,16 @@ export default function SettingsPanel({
   const [updateError, setUpdateError] = useState("");
   const [updateRequesting, setUpdateRequesting] = useState(false);
   const [updatePoll, setUpdatePoll] = useState(0);
+  const [updateConfirm, setUpdateConfirm] = useState<"update" | "rollback" | null>(
+    null,
+  );
+  const updateConfirmRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus(
+    updateConfirmRef,
+    () => setUpdateConfirm(null),
+    Boolean(updateConfirm),
+  );
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -285,22 +296,6 @@ export default function SettingsPanel({
 
   async function runUpdate(action: UpdateAction) {
     if (updateRequesting) return;
-    if (
-      action === "update" &&
-      !window.confirm(
-        "Update PlutoWiki? It fetches the latest version, rebuilds the site and restarts it. Pages, uploads and settings are not touched. The site may be unavailable for a minute or two.",
-      )
-    ) {
-      return;
-    }
-    if (
-      action === "rollback" &&
-      !window.confirm(
-        "Roll back to the version that ran before the last update? The site rebuilds and restarts. Pages, uploads and settings are not touched.",
-      )
-    ) {
-      return;
-    }
     setUpdateRequesting(true);
     setUpdateError("");
     try {
@@ -357,8 +352,8 @@ export default function SettingsPanel({
   return (
     <div className="settings-page">
       <header className="settings-topbar">
-        <Link href="/" className="settings-back">
-          ← {form.site.name}
+        <Link href="/" className="settings-back" aria-label="Back" title="Back">
+          ←
         </Link>
         <h1>Settings</h1>
         <div className="topbar-spacer" />
@@ -1089,7 +1084,7 @@ export default function SettingsPanel({
                           <button
                             type="button"
                             className="btn btn-primary"
-                            onClick={() => void runUpdate("update")}
+                            onClick={() => setUpdateConfirm("update")}
                             disabled={updateBusy}
                           >
                             Update now
@@ -1097,7 +1092,7 @@ export default function SettingsPanel({
                           <button
                             type="button"
                             className="btn"
-                            onClick={() => void runUpdate("rollback")}
+                            onClick={() => setUpdateConfirm("rollback")}
                             disabled={updateBusy}
                           >
                             Roll back
@@ -1128,6 +1123,50 @@ export default function SettingsPanel({
           )}
         </div>
       </div>
+
+      {updateConfirm && (
+        <div className="modal-backdrop" onClick={() => setUpdateConfirm(null)}>
+          <div
+            ref={updateConfirmRef}
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              updateConfirm === "update" ? "Update PlutoWiki" : "Roll back"
+            }
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3>
+              {updateConfirm === "update" ? "Update PlutoWiki?" : "Roll back?"}
+            </h3>
+            <p>
+              {updateConfirm === "update"
+                ? "It fetches the latest version, rebuilds the site and restarts it. Pages, uploads and settings are not touched. The site may be unavailable for a minute or two."
+                : "It rebuilds the version that ran before the last update and restarts the site. Pages, uploads and settings are not touched."}
+            </p>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setUpdateConfirm(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const action = updateConfirm;
+                  setUpdateConfirm(null);
+                  void runUpdate(action);
+                }}
+              >
+                {updateConfirm === "update" ? "Update now" : "Roll back"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

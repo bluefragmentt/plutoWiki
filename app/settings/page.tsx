@@ -22,8 +22,8 @@ export default async function SettingsPage() {
     return (
       <div className="settings-page">
         <header className="settings-topbar">
-          <Link href="/" className="settings-back">
-            ← Back
+          <Link href="/" className="settings-back" aria-label="Back" title="Back">
+            ←
           </Link>
           <h1>Settings</h1>
         </header>
