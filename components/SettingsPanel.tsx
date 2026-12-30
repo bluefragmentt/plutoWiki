@@ -426,7 +426,7 @@ export default function SettingsPanel({
           {category === null ? (
             <>
               <div className="settings-hero">
-                <h2>Make it yours</h2>
+                <h2>Wiki Management</h2>
                 <p>
                   How this wiki looks, who can read and write it, and what is
                   allowed to talk to it.
