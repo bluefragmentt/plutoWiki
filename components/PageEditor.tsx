@@ -82,7 +82,10 @@ export default function PageEditor({
   const router = useRouter();
   const richRef = useRef<RichTextHandle>(null);
   const draftKey = `${DRAFT_PREFIX}${page.slug}`;
-  const isHome = Boolean(homeSlug) && page.slug === homeSlug;
+  const isExplicitHome = Boolean(homeSlug);
+  const isHome = isExplicitHome && page.slug === homeSlug;
+  const showPin = !isExplicitHome || isHome;
+  const showTemplate = !isHome;
   const initialPinned = page.pinned || isHome;
   const [mode, setMode] = useState<Mode>("rich");
   const [markdown, setMarkdown] = useState(page.content);
@@ -209,6 +212,7 @@ export default function PageEditor({
     setError("");
     try {
       const content = currentMarkdown();
+      const nextPinned = showPin ? pinned : false;
       const res = await fetch(`/api/pages/${page.slug}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
@@ -216,8 +220,8 @@ export default function PageEditor({
           content,
           title,
           tags,
-          pinned: isHome ? pinned : false,
-          template: isHome ? false : isTemplate,
+          pinned: nextPinned,
+          template: nextPinned ? false : isHome ? false : isTemplate,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -243,6 +247,7 @@ export default function PageEditor({
     pinned,
     router,
     saving,
+    showPin,
     tags,
     title,
   ]);
@@ -359,25 +364,30 @@ export default function PageEditor({
             }}
           />
         </div>
-        {isHome ? (
+        {showPin && (
           <label className="checkbox-row">
             <input
               type="checkbox"
               checked={pinned}
               onChange={(event) => {
-                setPinned(event.target.checked);
+                const checked = event.target.checked;
+                setPinned(checked);
+                if (checked) setIsTemplate(false);
                 setDirty(true);
               }}
             />
             <span>Pin as home page</span>
           </label>
-        ) : (
+        )}
+        {showTemplate && (
           <label className="checkbox-row">
             <input
               type="checkbox"
               checked={isTemplate}
               onChange={(event) => {
-                setIsTemplate(event.target.checked);
+                const checked = event.target.checked;
+                setIsTemplate(checked);
+                if (checked) setPinned(false);
                 setDirty(true);
               }}
             />

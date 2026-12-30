@@ -265,9 +265,10 @@ OpenID Connect provider works the same way.
 - **History** on a page lists every saved change with its diff, and restores
   any earlier version.
 - **Home page** is any regular page with *Pin as home page* checked in the
-  editor. The toggle shows only on the home page, which cannot also be a
-  template. The home page is hidden from the sidebar, and each user can turn off
-  “Open home page on start” in the account menu.
+  editor, or chosen in **Settings → Site**. A page set as home cannot also be a
+  template. While no home page is set, every page keeps the Pin toggle. The home
+  page is hidden from the sidebar, and each user can turn off “Open home page on
+  start” in the account menu.
 - **Branding**: the *header* is a wide image at the top of the sidebar and
   replaces the mark and site name there. The square *icon* is the mark beside
   the site name, and is also the browser favicon. The *logo* appears everywhere

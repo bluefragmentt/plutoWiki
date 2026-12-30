@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import PageEditor from "@/components/PageEditor";
 import { getSessionUser } from "@/lib/auth";
-import { createPage, getHomePage, getPage } from "@/lib/pages";
+import { createPage, getExplicitHomePage, getPage } from "@/lib/pages";
 import { titleFromSlug } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export default async function EditPage({
     redirect(`/edit/${page.slug}`);
   }
   if (!page) notFound();
-  const home = await getHomePage();
+  const home = await getExplicitHomePage();
 
   return <PageEditor page={page} homeSlug={home?.slug ?? ""} />;
 }

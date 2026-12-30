@@ -7,6 +7,15 @@ Versions follow semantic versioning, `vMAJOR.MINOR.PATCH`: a breaking change
 bumps the major version, a new feature bumps the minor version, and a fix bumps
 the patch version. Every change ships with a version bump and an entry here.
 
+## [4.7.1] — 2026-12-30
+
+### Fixed
+
+- "Home page set" now means a page pinned as home or chosen in Settings, not
+  the automatic fallback page. When no home is set, every page keeps the
+  **Pin as home page** toggle, and unchecking it on the home page stays
+  unchecked.
+
 ## [4.7.0] — 2026-12-30
 
 ### Added

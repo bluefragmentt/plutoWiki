@@ -243,7 +243,7 @@ updated: 2026-01-02T11:30:00.000Z
 - Source mode is a real code editor with Markdown highlighting.
 - \`Ctrl/Cmd + S\` saves without leaving the keyboard.
 - Leaving with unsaved changes asks first, and the edits are kept in the browser as a draft. The next visit to the editor offers to restore or discard it.
-- The checkbox beside Tags marks the page as a template, unless it is the home page. The home page toggle shows only on the home page.
+- The checkbox beside Tags marks a page as a template. A page pinned as home or chosen in Settings cannot be a template. The home page toggle shows on the home page and on every page while no home page is set.
 
 ## Badges and images
 
@@ -349,6 +349,18 @@ export async function getHomePage(): Promise<PageMeta | null> {
   const pinned = pages.find((page) => page.pinned);
   if (pinned) return pinned;
   return pages.find((page) => page.slug === "home") ?? pages[0];
+}
+
+/** The home page only when one is set: chosen in Settings or pinned. */
+export async function getExplicitHomePage(): Promise<PageMeta | null> {
+  await ensureSeeded();
+  const settings = await getSettings();
+  if (settings.site.homePage) {
+    const configured = await getPage(settings.site.homePage);
+    if (configured) return configured;
+  }
+  const pages = await listPages();
+  return pages.find((page) => page.pinned) ?? null;
 }
 
 export async function getTree(): Promise<PageTreeNode[]> {
@@ -505,7 +517,7 @@ export async function savePage(
     throw new Error("A template page cannot be the home page");
   }
   if (input.template === true) {
-    const home = await getHomePage();
+    const home = await getExplicitHomePage();
     if (home?.slug === slug) {
       throw new Error("The home page cannot be a template");
     }
